@@ -45,6 +45,8 @@ export async function engrave(xml) {
       }
     }
     const length = map.at(-1)?.qstamp
+    // Grace notes at the final boundary cannot form a playable interval.
+    while (notes.length && notes.at(-1).start >= length) notes.pop()
     if (!notes.length || !length) throw new Error('No playable notes')
     const markup = DOMPurify.sanitize(tk.renderToSVG(1), {
       ADD_TAGS: ['use'],

@@ -22,6 +22,7 @@ export function Controls({
   keyboard,
   showKeys,
   tempoChange,
+  onLoop,
 }) {
   function update(next) {
     const bpm = Math.max(20, Math.min(Math.round(next), 300))
@@ -29,6 +30,7 @@ export function Controls({
     tempoChange(bpm)
   }
   const total = score?.length || 0
+  const section = p.loop && !p.loop.whole ? p.loop : null
   const percent = (p.position / (total || 1)) * 100
   return (
     <div className="controls">
@@ -41,7 +43,14 @@ export function Controls({
           max={total}
           step="any"
           disabled={!total}
-          style={{ '--progress': percent + '%' }}
+          className={section ? 'withLoop' : ''}
+          style={{
+            '--progress': percent + '%',
+            ...(section && {
+              '--from': (section.start / total) * 100 + '%',
+              '--to': (section.end / total) * 100 + '%',
+            }),
+          }}
           value={p.position}
           onChange={(e) => p.seek(+e.target.value)}
         />
@@ -131,10 +140,16 @@ export function Controls({
           <button
             className="feature"
             aria-label="Loop"
-            title="Repeat song"
+            title={
+              p.loop
+                ? 'Turn off loop'
+                : p.selection
+                  ? 'Cancel selection'
+                  : 'Loop a passage or the whole song'
+            }
             disabled={!total}
-            aria-pressed={p.loop}
-            onClick={() => p.setLoop(!p.loop)}
+            aria-pressed={!!(p.loop || p.selection)}
+            onClick={onLoop}
           >
             <Repeat2 />
             <span>Loop</span>

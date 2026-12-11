@@ -127,6 +127,74 @@ try {
     (await progress()) > touchPosition + 1,
     'tapping still seeks to a note',
   )
+  // A drag includes both endpoints. The opening triplets give us three
+  // consecutive onsets from beat 1 through the boundary at beat 2.
+  await page.reload()
+  await page.locator('.playhead').waitFor()
+  await button('Loop').click()
+  const noteheads = page.locator('.notehead use')
+  const point = async (el) => {
+    const box = await el.boundingBox()
+    return [box.x + box.width / 2, box.y + box.height / 2]
+  }
+  const drag = async (from, to) => {
+    await page.mouse.move(...from)
+    await page.mouse.down()
+    await page.mouse.move(...to, { steps: 6 })
+    await page.mouse.up()
+  }
+  await drag(await point(noteheads.nth(3)), await point(noteheads.nth(5)))
+  await page.locator('.withLoop').waitFor()
+  assert.equal(await progress(), 1)
+  const shade = page.locator('.loopShade')
+  const shadeX = (await shade.boundingBox()).x
+  await button('Play').click()
+  for (const bpm of [120, 180]) {
+    await tempo.fill(String(bpm))
+    await tempo.press('Enter')
+    const positions = await page.evaluate(async () => {
+      const input = document.querySelector('.timeline input')
+      const readings = []
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 45))
+        readings.push(Number(input.value))
+      }
+      return readings
+    })
+    assert.ok(
+      positions.every((beat) => beat >= 1 && beat < 2),
+      'playback stays inside the selected beat',
+    )
+    assert.ok(
+      positions.some((beat, i) => beat < positions[i - 1]),
+      'the selection repeats',
+    )
+    assert.equal(
+      (await shade.boundingBox()).x,
+      shadeX,
+      'short loops stay still',
+    )
+  }
+  await button('Pause').click()
+  const handle = await point(page.locator('[data-edge="start"]'))
+  await drag(handle, [handle[0] - 50, handle[1]])
+  assert.ok(
+    (await progress()) < 1,
+    'adjusting the left boundary seeks to the revised start',
+  )
+  await button('Loop').click()
+  assert.equal(await shade.count(), 0)
+  await button('Loop').click()
+  await page.touchscreen.tap(...(await point(noteheads.nth(6))))
+  await page.touchscreen.tap(...(await point(noteheads.nth(8))))
+  await page.locator('.withLoop').waitFor()
+  assert.equal(await progress(), 2)
+  await button('Loop').click()
+  await button('Loop').click()
+  await button('Whole song').click()
+  assert.equal(await button('Loop').getAttribute('aria-pressed'), 'true')
+  assert.equal(await shade.count(), 0)
+  await button('Loop').click()
   await button('Keyboard').click()
   assert.equal(await page.locator('.keyboard').count(), 0)
   await button('Keyboard').click()
@@ -169,7 +237,7 @@ try {
   await page.getByRole('heading', { name: demo.title }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'Passed playback, metronome, tempo, cursor, keyboard, simulated MIDI, import, reload and deletion.',
+    'Passed playback, passage loops, metronome, tempo, cursor, keyboard, simulated MIDI, import, reload and deletion.',
   )
 } finally {
   await browser.close()

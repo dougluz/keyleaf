@@ -1055,3 +1055,93 @@ form input:not([type='file']) {
     padding: 7px;
   }
 }
+
+.loopBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #e8f2e9;
+  border-radius: 10px;
+  padding: 0 6px 0 14px;
+  font-size: 14px;
+  color: #204e3d;
+}
+.loopBar strong {
+  font-weight: 550;
+  margin-right: auto;
+}
+.loopBar button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.loopBar button:hover {
+  background: #d0e5d5;
+}
+.notation.selecting {
+  cursor: crosshair;
+}
+.loopShade {
+  pointer-events: none;
+  position: absolute;
+  top: 53%;
+  transform: translateY(-50%);
+  background: #50b88529;
+  border-inline: 2px solid var(--green);
+  border-radius: 4px;
+}
+.loopShade [data-edge] {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 48px;
+  z-index: 2;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.loopShade [data-edge='start'] {
+  left: -11px;
+}
+.loopShade [data-edge='end'] {
+  right: -11px;
+}
+.loopShade::before,
+.loopShade::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  width: 6px;
+  height: 28px;
+  background: var(--green);
+  border-radius: 5px;
+}
+.loopShade::before {
+  left: -4px;
+}
+.loopShade::after {
+  right: -4px;
+}
+.timeline input.withLoop {
+  background:
+    linear-gradient(
+        90deg,
+        transparent var(--from),
+        #5fa883 var(--from) var(--to),
+        transparent var(--to)
+      )
+      center / 100% 8px no-repeat,
+    linear-gradient(#dce1db, #dce1db) center / 100% 4px no-repeat;
+}
+@media (max-width: 660px) {
+  .loopBar {
+    font-size: 12px;
+    line-height: 1.25;
+    padding: 5px 7px;
+    gap: 4px;
+  }
+  .loopBar button {
+    padding: 7px 4px;
+  }
+}

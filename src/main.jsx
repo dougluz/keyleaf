@@ -217,6 +217,7 @@ function Practice({ song, pending, scan, held, attach, modal }) {
   }, [modal])
   useEffect(() => {
     function shortcuts(e) {
+      if (e.key === 'Escape' && p.selection && !modal) p.toggleLoop()
       if (
         modal ||
         ['INPUT', 'BUTTON', 'SELECT'].includes(e.target.tagName) ||
@@ -248,117 +249,131 @@ function Practice({ song, pending, scan, held, attach, modal }) {
         {song.composer && <p>{song.composer}</p>}
       </div>
       <section className={'work' + (showPDF ? ' original' : '')}>
-        <div className="scoreTop">
-          <div className="status">
-            {score && !showPDF && (
-              <span>
-                Measure <b>{p.bar + 1}</b> <span className="of">/</span>{' '}
-                {score.measures.length}
-              </span>
-            )}
-            {score &&
-              !score.explicitTempo &&
-              !localStorage[printed] &&
-              !manual && (
-                <button
-                  className="setTempo"
-                  onClick={() => document.querySelector('.tempo input').focus()}
-                >
-                  Tempo unknown · Set BPM
-                </button>
+        {p.selection ? (
+          <div className="loopBar">
+            <strong role="status">
+              {p.selection.first == null
+                ? 'Drag across the notes or tap the first and last notes.'
+                : 'Tap the last note. Drag to scroll.'}
+            </strong>
+            <button onClick={p.repeatSong}>Whole song</button>
+            <button onClick={p.toggleLoop}>Cancel</button>
+          </div>
+        ) : (
+          <div className="scoreTop">
+            <div className="status">
+              {score && !showPDF && (
+                <span>
+                  Measure <b>{p.bar + 1}</b> <span className="of">/</span>{' '}
+                  {score.measures.length}
+                </span>
               )}
-            {loading ? (
-              <span className="reading">
-                <LoaderCircle className="spin" />
-                Reading notes…
-              </span>
-            ) : (
-              song.pdf && (
-                <>
-                  {score ? (
-                    <button
-                      className="textButton"
-                      onClick={() => {
-                        viewPDF(!pdf)
-                        scale(1)
-                      }}
-                    >
-                      {pdf ? <Music2 /> : <FileText />}
-                      {pdf ? 'Follow notes' : 'Original PDF'}
-                    </button>
-                  ) : (
-                    <button
-                      className="textButton"
-                      disabled={!!pending}
-                      onClick={() => scan(song)}
-                    >
-                      Read notes
-                    </button>
-                  )}
-                  {song.parts?.length > 1 && (
-                    <select
-                      value={part}
-                      onChange={(e) => choose(+e.target.value)}
-                    >
-                      {song.parts.map((_, i) => (
-                        <option key={i} value={i}>
-                          Part {i + 1}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {showPDF && (
-                    <>
-                      <input
-                        ref={input}
-                        type="file"
-                        hidden
-                        accept=".mxl,.musicxml,.xml"
-                        onChange={(e) => {
-                          attach(e.target.files[0])
-                          e.target.value = ''
-                        }}
-                      />
+              {score &&
+                !score.explicitTempo &&
+                !localStorage[printed] &&
+                !manual && (
+                  <button
+                    className="setTempo"
+                    onClick={() =>
+                      document.querySelector('.tempo input').focus()
+                    }
+                  >
+                    Tempo unknown · Set BPM
+                  </button>
+                )}
+              {loading ? (
+                <span className="reading">
+                  <LoaderCircle className="spin" />
+                  Reading notes…
+                </span>
+              ) : (
+                song.pdf && (
+                  <>
+                    {score ? (
                       <button
                         className="textButton"
-                        onClick={() => input.current.click()}
+                        onClick={() => {
+                          viewPDF(!pdf)
+                          scale(1)
+                        }}
                       >
-                        Attach MusicXML
+                        {pdf ? <Music2 /> : <FileText />}
+                        {pdf ? 'Follow notes' : 'Original PDF'}
                       </button>
-                    </>
-                  )}
-                </>
-              )
-            )}
+                    ) : (
+                      <button
+                        className="textButton"
+                        disabled={!!pending}
+                        onClick={() => scan(song)}
+                      >
+                        Read notes
+                      </button>
+                    )}
+                    {song.parts?.length > 1 && (
+                      <select
+                        value={part}
+                        onChange={(e) => choose(+e.target.value)}
+                      >
+                        {song.parts.map((_, i) => (
+                          <option key={i} value={i}>
+                            Part {i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {showPDF && (
+                      <>
+                        <input
+                          ref={input}
+                          type="file"
+                          hidden
+                          accept=".mxl,.musicxml,.xml"
+                          onChange={(e) => {
+                            attach(e.target.files[0])
+                            e.target.value = ''
+                          }}
+                        />
+                        <button
+                          className="textButton"
+                          onClick={() => input.current.click()}
+                        >
+                          Attach MusicXML
+                        </button>
+                      </>
+                    )}
+                  </>
+                )
+              )}
+            </div>
+            <div className="viewTools">
+              <button
+                aria-label="Zoom out"
+                disabled={zoom <= 0.65}
+                onClick={() => scale(zoom - 0.15)}
+              >
+                <ZoomOut />
+              </button>
+              <button
+                aria-label="Zoom in"
+                disabled={zoom >= 1.7}
+                onClick={() => scale(zoom + 0.15)}
+              >
+                <ZoomIn />
+              </button>
+              <span className="divider" />
+              <button
+                aria-label={full ? 'Exit full screen' : 'Full screen'}
+                onClick={() =>
+                  full
+                    ? document.exitFullscreen()
+                    : document.documentElement.requestFullscreen()
+                }
+              >
+                {full ? <Minimize /> : <Maximize />}
+              </button>
+            </div>
           </div>
-          <div className="viewTools">
-            <button
-              aria-label="Zoom out"
-              disabled={zoom <= 0.65}
-              onClick={() => scale(zoom - 0.15)}
-            >
-              <ZoomOut />
-            </button>
-            <button
-              aria-label="Zoom in"
-              disabled={zoom >= 1.7}
-              onClick={() => scale(zoom + 0.15)}
-            >
-              <ZoomIn />
-            </button>
-            <span className="divider" />
-            <button
-              aria-label={full ? 'Exit full screen' : 'Full screen'}
-              onClick={() =>
-                full
-                  ? document.exitFullscreen()
-                  : document.documentElement.requestFullscreen()
-              }
-            >
-              {full ? <Minimize /> : <Maximize />}
-            </button>
-          </div>
-        </div>
+        )}
         {!loading && (error || song.error) && (
           <p role="alert">{error || song.error}</p>
         )}
@@ -378,6 +393,9 @@ function Practice({ song, pending, scan, held, attach, modal }) {
             zoom={zoom}
             position={p.position}
             seek={p.seek}
+            loop={p.loop}
+            selection={p.selection}
+            selectNotes={p.selectNotes}
           />
         ) : (
           !error && (
@@ -389,6 +407,13 @@ function Practice({ song, pending, scan, held, attach, modal }) {
       </section>
       <Controls
         player={p}
+        onLoop={() => {
+          if (!p.loop && showPDF) {
+            viewPDF(false)
+            scale(1)
+          }
+          p.toggleLoop()
+        }}
         score={score}
         keyboard={keyboard}
         showKeys={(value) => {
@@ -400,7 +425,9 @@ function Practice({ song, pending, scan, held, attach, modal }) {
           markManual(true)
         }}
       />
-      {keyboard && <Piano score={score} position={p.position} held={held} />}
+      {keyboard && (
+        <Piano loop={p.loop} score={score} position={p.position} held={held} />
+      )}
     </>
   )
 }

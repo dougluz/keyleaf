@@ -25,7 +25,8 @@ On other platforms, install [Audiveris](https://github.com/Audiveris/audiveris/r
 - The local server processes one PDF at a time, up to 50 MB and 15 minutes per attempt. It uses a temporary working directory and removes it after conversion. The library belongs to this browser profile and origin. Clearing site data removes it. Keep your original files.
 - Clean, printed scores work best. Recognition can miss notes, rhythms, slurs and tempo marks. Compare **Original PDF** with **Follow notes**. Use **Attach MusicXML** in the original view to replace a transcription. Multiple recognized movements have a part selector.
 - The player uses one steady quarter-note tempo. It looks for a MusicXML tempo or readable BPM marking on page one. If missing, the starting value is 80 BPM. Click the number to enter 20–300 BPM. Tempo edits are saved per piece.
-- Click the staff or drag the timeline to seek. Use Space to play or pause and the arrow keys to change measures when the page has focus. **Loop** repeats the piece. **Metronome** works with or without playback.
+- Click the staff or drag the timeline to seek. Use Space to play or pause and the arrow keys to change measures when the page has focus. **Metronome** works with or without playback.
+- Choose **Loop**, then drag across the notes or tap the first and last notes. You can scroll between taps. Both notes are included. Drag either green edge to adjust the passage. Press **Play** if paused. Choose **Loop** again to turn it off, or select **Whole song** when choosing the passage to repeat the entire piece.
 - **Connect MIDI** requests Web MIDI input in a compatible browser on localhost or HTTPS. Play notes to see their names. **Keyboard** hides or shows the playable on-screen piano.
 
 ## Checks

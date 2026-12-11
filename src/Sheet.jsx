@@ -1,3 +1,4 @@
+import { passage } from './passage'
 import { printedTempo } from './tempo'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react'
@@ -19,7 +20,28 @@ function beatAt(points, x) {
   return a.beat + ((x - a.x) / (b.x - a.x)) * (b.beat - a.beat)
 }
 
-export function Sheet({ score, position, seek, zoom }) {
+function xAt(points, position) {
+  const index = points.findLastIndex((p) => p.beat <= position)
+  const a = points[Math.max(0, index)],
+    b = points[index + 1]
+  if (!a) return 0
+  if (!b || b.x <= a.x) return a.x
+  return (
+    a.x + (b.x - a.x) * Math.max(0, (position - a.beat) / (b.beat - a.beat))
+  )
+}
+
+export function Sheet({
+  score,
+  position,
+  seek,
+  zoom,
+  selection,
+  selectNotes,
+  loop,
+}) {
+  const [draft, setDraft] = useState(null)
+  useEffect(() => setDraft(null), [selection])
   const strip = useRef(),
     area = useRef()
   const gesture = useRef(null)
@@ -64,29 +86,63 @@ export function Sheet({ score, position, seek, zoom }) {
     return () => observer.disconnect()
   }, [score, zoom])
   const { points = [], scale = 1, width = 0, height = 0 } = layout || {}
-  const index = points.findLastIndex((p) => p.beat <= position)
-  const a = points[Math.max(0, index)],
-    b = points[index + 1]
-  const x = !a
-    ? 0
-    : !b || b.x <= a.x
-      ? a.x
-      : a.x + (b.x - a.x) * Math.max(0, (position - a.beat) / (b.beat - a.beat))
+  const x = xAt(points, position)
   const anchor = Math.max(
     width * 0.27,
     Math.min(width * 0.52, points[0]?.x || 0),
   )
-  const offset = Math.min(0, Math.min(followAt ?? anchor, anchor) - x)
+  // Keep short passages still across repeats. Long passages continue scrolling.
+  const section = loop && !loop.whole
+  const loopStart = section ? xAt(points, loop.start) : 0
+  const loopWidth = section ? xAt(points, loop.end) - loopStart : 0
+  const focus = section && loopWidth < width - anchor - 30 ? loopStart : x
+  const offset = Math.min(0, Math.min(followAt ?? anchor, anchor) - focus)
+
+  function nearest(clientX) {
+    const loc = clientX - area.current.getBoundingClientRect().left - offset
+    let best = points[0]
+    for (let i = 1; i < points.length - 1; i++) {
+      if (Math.abs(points[i].x - loc) < Math.abs(best.x - loc)) best = points[i]
+    }
+    return best.beat
+  }
+  const range = draft ?? loop
+  const first = selection?.first ?? range?.start
+  const left = first == null ? null : xAt(points, first) + offset - 10
+  const right = range ? xAt(points, range.end) + offset - 10 : left + 20
 
   function start(event) {
     if (!points.length || !event.isPrimary || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     gesture.current = { id: event.pointerId, start: event.clientX, x, offset }
+    if (event.target.dataset.edge && section) {
+      const first = event.target.dataset.edge === 'start'
+      const last = score.notes.findLast((n) => n.start < loop.end).start
+      gesture.current.fixed = first ? last : loop.start
+      gesture.current.edgeX =
+        xAt(points, first ? loop.start : last) +
+        offset +
+        area.current.getBoundingClientRect().left
+      seek(position, { preview: true })
+    } else if (selection && selection.first == null)
+      gesture.current.first = nearest(event.clientX)
   }
   function slide(event) {
     const drag = gesture.current
     if (!drag || drag.id !== event.pointerId) return
     const distance = drag.start - event.clientX
+    if (drag.fixed != null) {
+      drag.last = nearest(drag.edgeX - distance)
+      setDraft(passage(score, drag.fixed, drag.last))
+      return
+    }
+    if (selection && drag.first != null) {
+      if (Math.abs(distance) >= 4 || drag.last != null) {
+        drag.last = nearest(event.clientX)
+        setDraft(passage(score, drag.first, drag.last))
+      }
+      return
+    }
     if (drag.beat == null) {
       if (Math.abs(distance) < 4) return
       // Near the opening clef the playhead hasn't yet reached its usual
@@ -104,26 +160,35 @@ export function Sheet({ score, position, seek, zoom }) {
       seek(drag.beat)
       return
     }
+    setDraft(null)
+    if (drag.fixed != null) {
+      if (event.type === 'pointerup' && drag.last != null)
+        selectNotes(drag.fixed, drag.last)
+      else seek(position)
+      return
+    }
     if (event.type !== 'pointerup') return
-    const loc =
-      event.clientX - area.current.getBoundingClientRect().left - offset
-    const point = points
-      .slice(0, -1)
-      .reduce((best, p) =>
-        Math.abs(p.x - loc) < Math.abs(best.x - loc) ? p : best,
-      )
-    seek(point.beat)
+    const note = nearest(event.clientX)
+    if (selection) {
+      if (selection.first != null) selectNotes(selection.first, note)
+      else if (drag.last != null) selectNotes(drag.first, note)
+      else selectNotes(note)
+    } else seek(note)
   }
   return (
     <div
-      className="notation"
+      className={selection ? 'notation selecting' : 'notation'}
       ref={area}
       onPointerDown={start}
       onPointerMove={slide}
       onPointerUp={finish}
       onPointerCancel={finish}
       onLostPointerCapture={finish}
-      title="Drag the score or tap a note to move to it"
+      title={
+        selection
+          ? 'Select the first and last notes'
+          : 'Drag the score or tap a note to move to it'
+      }
     >
       <div
         className="staffWindow"
@@ -146,7 +211,24 @@ export function Sheet({ score, position, seek, zoom }) {
             <Engraving markup={score.markup} />
           </div>
         </div>
-        {layout && (
+        {layout && left != null && !range?.whole && (
+          <div
+            className="loopShade"
+            style={{
+              left,
+              width: Math.max(20, right - left),
+              height: height * 0.85,
+            }}
+          >
+            {section && (
+              <>
+                <span data-edge="start" title="Drag to adjust loop start" />
+                <span data-edge="end" title="Drag to adjust loop end" />
+              </>
+            )}
+          </div>
+        )}
+        {layout && !selection && (
           <div
             className="playhead"
             style={{ left: x + offset, height: height * 0.76 }}
