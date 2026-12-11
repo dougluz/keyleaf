@@ -1,0 +1,32 @@
+{
+  "name": "keyleaf",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js --dev",
+    "start": "node server.js",
+    "build": "vite build",
+    "setup:omr": "bash scripts/setup-omr.sh",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "dompurify": "^3.5.1",
+    "express": "^5.3.0",
+    "fflate": "^0.8.4",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.90.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "verovio": "^6.4.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.1",
+    "prettier": "^3.10.2",
+    "vite": "^8.4.2"
+  }
+}
