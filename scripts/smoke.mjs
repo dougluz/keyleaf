@@ -29,8 +29,25 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   const progress = () =>
     page.locator('.timeline input').evaluate((el) => Number(el.value))
-  await page.goto(process.env.APP_URL || 'http://localhost:5173')
+  const url = process.env.APP_URL || 'http://localhost:5173'
+  await page.goto(new URL('/', url).href)
+  await button('Play demo').click()
+  await page.waitForFunction(
+    () =>
+      window.sounds.includes('AudioBufferSourceNode') &&
+      Number(document.querySelector('.timeline input').value) > 0,
+  )
+  await button('Pause').click()
+  await button('Decrease tempo').click()
+  assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '53')
+  await page.getByRole('link', { name: 'Import a score' }).click()
+  await page.getByRole('dialog').waitFor()
+  await button('Close').click()
+  await page.getByRole('link', { name: 'Keyleaf' }).click()
+  await page.locator('header').getByRole('link', { name: 'Open app' }).click()
+  await page.waitForURL('**/practice/')
   await page.locator('.playhead').waitFor()
+  assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '54')
   for (const zoom of ['Zoom in', 'Zoom out']) {
     await button(zoom).click()
     await page.waitForTimeout(150)
@@ -312,7 +329,7 @@ try {
   await page.getByRole('heading', { name: demo.title }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'Passed playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, import, reload and deletion.',
+    'Passed landing page, demo playback, practice playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, import, reload and deletion.',
   )
 } finally {
   await browser.close()

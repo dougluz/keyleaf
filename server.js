@@ -101,6 +101,10 @@ if (process.argv.includes('--dev')) {
   const vite = await createServer({
     server: { middlewareMode: true, watch: { ignored: ['**/.local/**'] } },
   })
+  // Match express.static's directory redirect before Vite's HTML fallback.
+  app.get(/^\/practice$/, (req, res) =>
+    res.redirect(req.originalUrl.replace('/practice', '/practice/')),
+  )
   app.use(vite.middlewares)
 } else app.use(express.static('dist'))
 app.listen(port, '127.0.0.1', () =>

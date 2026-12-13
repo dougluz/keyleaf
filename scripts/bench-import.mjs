@@ -27,6 +27,11 @@ async function measure(url, file, run) {
   try {
     const pdf = /\.pdf$/i.test(file)
     await page.goto(url)
+    // Baselines before the landing page served the player at the root.
+    if (await page.locator('body.home').count()) {
+      await page.locator('header .open').click()
+      await page.waitForURL('**/practice/')
+    }
     await page.locator('.playhead').waitFor()
     await page.evaluate(() => document.fonts.ready)
     for (const attempt of pdf && process.env.REIMPORT === '1'

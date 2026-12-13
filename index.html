@@ -3,12 +3,133 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#fdfcf7" />
+    <meta name="theme-color" content="#fefdf9" />
+    <meta
+      name="description"
+      content="Turn your PDF or MusicXML scores into interactive piano practice. Hear the notes, slow down tricky passages and play along with a MIDI keyboard."
+    />
     <link rel="icon" href="/leaf.svg" />
-    <title>Keyleaf — Piano practice</title>
+    <title>Keyleaf — Practice piano with your own sheet music</title>
+    <link rel="stylesheet" href="/src/home.css" />
   </head>
-  <body style="margin: 0">
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+  <body class="home">
+    <header>
+      <a class="brand" href="/"><img src="/leaf.svg" alt="" />Keyleaf</a>
+      <nav aria-label="Main">
+        <a href="#demo">Live demo</a>
+        <a href="#how">How it works</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="open" href="/practice/"
+        >Open app
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 18 18 6M6 6h12v12" />
+        </svg>
+      </a>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>Your sheet music,<br /><em>at your own pace.</em></h1>
+        <p>
+          Import a PDF or MusicXML file to hear your score, slow down tricky
+          passages, and play along on piano.
+        </p>
+        <div class="actions">
+          <a class="start" href="/practice/?import">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
+              />
+            </svg>
+            Import a score
+          </a>
+          <span id="listen"></span>
+        </div>
+      </section>
+      <section id="demo" aria-label="Interactive piano demo"></section>
+      <section id="how" class="explain">
+        <h2>How it works</h2>
+        <ol>
+          <li>
+            <h3>Bring a piece</h3>
+            <p>
+              Import a printed PDF or MusicXML file. Keyleaf saves it in your
+              browser’s library so you can return to it tomorrow.
+            </p>
+          </li>
+          <li>
+            <h3>Find your tempo</h3>
+            <p>
+              Listen to one hand at a time. Loop the measures that trip you up
+              and raise the tempo as they get easier.
+            </p>
+          </li>
+          <li>
+            <h3>Play along</h3>
+            <p>
+              Follow the glowing keys or connect a MIDI piano. Switch on Wait
+              for MIDI and the score will wait for you to play each note or
+              chord.
+            </p>
+          </li>
+        </ol>
+      </section>
+      <section id="faq" class="explain">
+        <h2>Common questions</h2>
+        <div>
+          <details>
+            <summary>Do I need a MIDI keyboard?</summary>
+            <p>
+              You can listen, use the on-screen keys, or play along on an
+              acoustic piano. To have Keyleaf check your notes, connect a MIDI
+              keyboard in a browser that supports Web MIDI, such as Chrome.
+            </p>
+          </details>
+          <details>
+            <summary>Will any PDF work?</summary>
+            <p>
+              Clear, printed scores up to 50 MB work best. Recognition can miss
+              notes or rhythms. You can always view the original and attach a
+              corrected MusicXML file. If you have MusicXML, import it directly
+              to skip recognition.
+            </p>
+          </details>
+          <details>
+            <summary>Where does my music go?</summary>
+            <p>
+              Your library stays in this browser on this device. Keyleaf sends
+              PDFs to its local server for recognition and removes the temporary
+              files afterward. Keep your originals, since clearing browser data
+              also clears the library.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="brand" href="/"><img src="/leaf.svg" alt="" />Keyleaf</a>
+      <a href="/practice/">Open app &rarr;</a>
+    </footer>
+    <script type="module" src="/src/home.jsx"></script>
   </body>
 </html>

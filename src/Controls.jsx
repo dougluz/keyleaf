@@ -16,6 +16,82 @@ import {
 function clock(s) {
   return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 }
+export function Timeline({ player: p, score }) {
+  const total = score?.length || 0
+  const section = p.loop && !p.loop.whole ? p.loop : null
+  const percent = (p.position / (total || 1)) * 100
+  return (
+    <div className="timeline">
+      <span>{clock((p.position * 60) / p.tempo)}</span>
+      <input
+        aria-label="Song position"
+        type="range"
+        min="0"
+        max={total}
+        step="any"
+        disabled={!total}
+        className={section ? 'withLoop' : ''}
+        style={{
+          '--progress': percent + '%',
+          ...(section && {
+            '--from': (section.start / total) * 100 + '%',
+            '--to': (section.end / total) * 100 + '%',
+          }),
+        }}
+        value={p.position}
+        onChange={(e) => p.seek(+e.target.value)}
+      />
+      <span>{clock((total * 60) / p.tempo)}</span>
+    </div>
+  )
+}
+export function Tempo({ player: p, tempoChange }) {
+  function update(next) {
+    const bpm = Math.max(20, Math.min(Math.round(next), 300))
+    p.setTempo(bpm)
+    tempoChange?.(bpm)
+  }
+  return (
+    <div className="tempo">
+      <button
+        aria-label="Decrease tempo"
+        disabled={p.tempo <= 20}
+        onClick={() => update(p.tempo - 1)}
+      >
+        <Minus />
+      </button>
+      <label title="Edit tempo">
+        <input
+          aria-label="Tempo in BPM"
+          type="number"
+          key={p.tempo}
+          min="20"
+          max="300"
+          defaultValue={p.tempo}
+          onFocus={(e) => e.target.select()}
+          onBlur={(e) => {
+            update(+e.target.value || p.tempo)
+            e.target.value = Math.min(
+              300,
+              Math.max(20, +e.target.value || p.tempo),
+            )
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+        />{' '}
+        BPM
+      </label>
+      <button
+        aria-label="Increase tempo"
+        disabled={p.tempo >= 300}
+        onClick={() => update(p.tempo + 1)}
+      >
+        <Plus />
+      </button>
+    </div>
+  )
+}
 export function Controls({
   player: p,
   score,
@@ -24,78 +100,12 @@ export function Controls({
   tempoChange,
   onLoop,
 }) {
-  function update(next) {
-    const bpm = Math.max(20, Math.min(Math.round(next), 300))
-    p.setTempo(bpm)
-    tempoChange(bpm)
-  }
-  const total = score?.length || 0
-  const section = p.loop && !p.loop.whole ? p.loop : null
-  const percent = (p.position / (total || 1)) * 100
   return (
     <div className="controls">
-      <div className="timeline">
-        <span>{clock((p.position * 60) / p.tempo)}</span>
-        <input
-          aria-label="Song position"
-          type="range"
-          min="0"
-          max={total}
-          step="any"
-          disabled={!total}
-          className={section ? 'withLoop' : ''}
-          style={{
-            '--progress': percent + '%',
-            ...(section && {
-              '--from': (section.start / total) * 100 + '%',
-              '--to': (section.end / total) * 100 + '%',
-            }),
-          }}
-          value={p.position}
-          onChange={(e) => p.seek(+e.target.value)}
-        />
-        <span>{clock((total * 60) / p.tempo)}</span>
-      </div>
+      <Timeline player={p} score={score} />
       <div className="tools">
         <div className="toolGroup left">
-          <div className="tempo">
-            <button
-              aria-label="Decrease tempo"
-              disabled={p.tempo <= 20}
-              onClick={() => update(p.tempo - 1)}
-            >
-              <Minus />
-            </button>
-            <label title="Edit tempo">
-              <input
-                aria-label="Tempo in BPM"
-                type="number"
-                key={p.tempo}
-                min="20"
-                max="300"
-                defaultValue={p.tempo}
-                onFocus={(e) => e.target.select()}
-                onBlur={(e) => {
-                  update(+e.target.value || p.tempo)
-                  e.target.value = Math.min(
-                    300,
-                    Math.max(20, +e.target.value || p.tempo),
-                  )
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur()
-                }}
-              />{' '}
-              BPM
-            </label>
-            <button
-              aria-label="Increase tempo"
-              disabled={p.tempo >= 300}
-              onClick={() => update(p.tempo + 1)}
-            >
-              <Plus />
-            </button>
-          </div>
+          <Tempo player={p} tempoChange={tempoChange} />
           <button
             className="feature"
             aria-pressed={p.metronome}
@@ -109,7 +119,7 @@ export function Controls({
         </div>
         <div className="transport">
           <button
-            disabled={!total}
+            disabled={!score}
             className="skip"
             aria-label="Previous measure"
             title="Previous measure"
@@ -118,7 +128,7 @@ export function Controls({
             <SkipBack />
           </button>
           <button
-            disabled={!total || !p.hasNotes}
+            disabled={!score || !p.hasNotes}
             className="play"
             title={p.playing ? 'Pause (Space)' : 'Play (Space)'}
             aria-label={p.playing ? 'Pause' : 'Play'}
@@ -127,7 +137,7 @@ export function Controls({
             {p.playing ? <Pause /> : <Play />}
           </button>
           <button
-            disabled={!total}
+            disabled={!score}
             className="skip"
             aria-label="Next measure"
             title="Next measure"
@@ -147,7 +157,7 @@ export function Controls({
                   ? 'Cancel selection'
                   : 'Loop a passage or the whole song'
             }
-            disabled={!total}
+            disabled={!score}
             aria-pressed={!!(p.loop || p.selection)}
             onClick={onLoop}
           >

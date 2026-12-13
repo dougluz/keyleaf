@@ -15,7 +15,9 @@ npm run build
 npm start
 ```
 
-Open [localhost:5173](http://localhost:5173). Set `PORT` to change the loopback port. For development, use `npm run dev` in place of build and start. Both commands include the recognition endpoint. A static build alone supports MusicXML and PDF viewing.
+Open [localhost:5173](http://localhost:5173) to try the live demo or bookmark [the player](http://localhost:5173/practice/) to go straight to practice. Both pages use the same Vite build and Express server. The demo uses a copy of the built-in study engraved at build time and does not change your saved song or tempo.
+
+Set `PORT` to change the loopback port. For development, use `npm run dev` in place of build and start. Both commands include the recognition endpoint. A static build alone supports MusicXML and PDF viewing.
 
 On other platforms, install [Audiveris](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) separately. Set `AUDIVERIS_BIN` to its executable and `TESSDATA_PREFIX` to the directory containing the full English trained data. These overrides also work on Linux.
 
@@ -35,7 +37,7 @@ On other platforms, install [Audiveris](https://github.com/Audiveris/audiveris/r
 
 ## Checks
 
-`npm test` runs unit tests. With the server running, `npm run smoke` checks Chrome playback, controls, cue alignment, simulated MIDI and MusicXML library persistence. To include local PDF recognition, run `TEST_PDF=/absolute/path/to/printed-score.pdf npm run smoke` with a short readable score. Set `APP_URL` to override the address.
+`npm test` runs unit tests. With the server running, `npm run smoke` checks the home page demo, import shortcut, Chrome playback, controls, cue alignment, simulated MIDI and MusicXML library persistence. To include local PDF recognition, run `TEST_PDF=/absolute/path/to/printed-score.pdf npm run smoke` with a short readable score. Set `APP_URL` to override the address.
 
 ### Import benchmark
 

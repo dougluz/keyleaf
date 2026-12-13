@@ -33,10 +33,13 @@ async function readXML(file) {
   return musicXML(new Uint8Array(await file.arrayBuffer()))
 }
 
+const openImport = new URLSearchParams(location.search).has('import')
+if (openImport) history.replaceState(null, '', location.pathname)
+
 function App() {
   const [songs, setSongs] = useState([demo])
   const [current, choose] = useState('demo')
-  const [modal, show] = useState(null)
+  const [modal, show] = useState(openImport ? 'import' : null)
   const [pending, reading] = useState(null)
   const [message, alert] = useState('')
   const midi = useMidi()
@@ -121,10 +124,10 @@ function App() {
     <main>
       <header>
         <div className="nav">
-          <div className="brand">
+          <a className="brand" href={pending ? undefined : '/'}>
             <img src="/leaf.svg" alt="" />
             Keyleaf
-          </div>
+          </a>
           <span className="divider" />
           <button
             aria-label="My library"
