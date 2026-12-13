@@ -1,0 +1,128 @@
+/* Keep the PDF mounted for tempo detection and instant preview. */
+.work.importing .scoreTop,
+.work.importing .pdf {
+  display: none;
+}
+.importProgress {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: var(--green);
+  animation: revealScore 220ms 90ms backwards;
+}
+.importProgress h2 {
+  margin: 4px 0;
+  font: 500 clamp(23px, 3.5vh, 32px)/1.15 var(--serif);
+  letter-spacing: -0.035em;
+  color: #18382c;
+}
+.importProgress button {
+  font-size: 14px;
+  gap: 6px;
+}
+.importProgress .lucide {
+  width: 16px;
+  height: 16px;
+}
+.scoreArt {
+  width: min(390px, 96%);
+  height: auto;
+  max-height: 55%;
+  flex-shrink: 1;
+  min-height: 0;
+  background: radial-gradient(ellipse closest-side, #e0f1e380, transparent);
+}
+.scorePaper {
+  animation: levitate 4s ease-in-out infinite;
+  filter: drop-shadow(0 5px 5px #23513d16);
+}
+.scoreScan {
+  animation: scanPage 2s ease-in-out infinite;
+}
+.flyingNote {
+  offset-path: path('M117 91C190 16 205 143 321 45');
+  offset-rotate: 0deg;
+  offset-anchor: 0 0;
+  animation: playNote 4s linear infinite;
+}
+.flyingNote:nth-child(even) {
+  color: #459573;
+}
+.spark {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: glimmer 2s ease-in-out infinite;
+}
+.sparks g:nth-child(2) .spark {
+  animation-delay: -0.7s;
+}
+.sparks g:nth-child(3) .spark {
+  animation-delay: -1.4s;
+}
+@keyframes revealScore {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes levitate {
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+@keyframes scanPage {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(72px);
+  }
+}
+@keyframes playNote {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+    transform: scale(0.15) rotate(-24deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1) rotate(6deg);
+  }
+  52% {
+    transform: translateY(-5px) rotate(-8deg);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1) rotate(8deg);
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+    transform: translateY(-18px) scale(0.45);
+  }
+}
+@keyframes glimmer {
+  50% {
+    opacity: 0.2;
+    transform: scale(0.45) rotate(45deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scoreArt * {
+    animation-play-state: paused;
+  }
+  .importProgress {
+    animation: none;
+  }
+  .scoreScan {
+    display: none;
+  }
+}

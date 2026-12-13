@@ -21,6 +21,7 @@ import { musicXML } from './archive'
 import { matchingParts } from './reuse'
 import { engrave } from './score'
 import { Sheet, Pdf } from './Sheet'
+import { ImportProgress } from './ImportProgress'
 import { Piano } from './Piano'
 import { Controls } from './Controls'
 import { Midi, useMidi } from './Midi'
@@ -189,7 +190,11 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
     midi,
   )
   const [manual, markManual] = useState(!!localStorage[saved])
-  const loading = pending === song.id
+  const [preview, setPreview] = useState(false)
+  const loading = pending === song.id || !!(pdf && xml && !score && !error)
+  useEffect(() => {
+    if (!loading) setPreview(false)
+  }, [loading])
   useEffect(() => {
     let stale = false
     if (!xml) return
@@ -250,13 +255,19 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
     }
   })
   const showPDF = pdf && song.pdf
+  const importing = showPDF && !preview && loading
   return (
     <>
       <div className="landscape">
         <h1>{song.title}</h1>
         {song.composer && <p>{song.composer}</p>}
       </div>
-      <section className={'work' + (showPDF ? ' original' : '')}>
+      <section
+        className={
+          importing ? 'work importing' : showPDF ? 'work original' : 'work'
+        }
+      >
+        {importing && <ImportProgress onPreview={() => setPreview(true)} />}
         {p.selection ? (
           <div className="loopBar">
             <strong role="status">

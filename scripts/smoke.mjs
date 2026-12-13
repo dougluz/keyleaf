@@ -286,6 +286,12 @@ try {
   await button('Save to library').click()
   await page.getByRole('heading', { name: 'Library test' }).waitFor()
   if (pdf) {
+    await page
+      .getByRole('status')
+      .filter({ hasText: 'Reading your score' })
+      .waitFor()
+    await button('View original PDF').click()
+    await page.locator('.pdf canvas').waitFor()
     await page.waitForFunction(
       () => document.querySelector('canvas')?.width > 400,
     )
