@@ -1,53 +1,102 @@
-<img src="public/leaf.svg" width="52" alt="">
+# <img src="public/leaf.svg" width="34" alt=""> Keyleaf
 
-# Keyleaf
+**Practice piano with your own sheet music.** Import a printed PDF or MusicXML score, listen to it, and play along at your own tempo. Loop a few notes, isolate one hand, or connect a MIDI keyboard and let the score wait for you.
 
-A local piano practice app. Open the included nine-measure study of Beethoven’s *Moonlight Sonata*, or import a printed PDF or partwise MusicXML file. Playback follows a scrolling grand staff. The keyboard uses darker green for pressed keys and a soft green glow for the next notes.
+[Quick start](#quick-start) · [PDF recognition](#pdf-recognition) · [Practice controls](#practice-controls) · [Piano sample credits](#piano-sample-credits)
 
-## Run
+![Keyleaf home page with the playable Moonlight Sonata study, scrolling notation, tempo control, and piano keyboard](docs/images/home.png)
 
-Use a current Node.js release (tested with Node 25), npm and Chrome. On Ubuntu x86-64, the setup script uses Bash, curl, sha256sum and dpkg-deb. It downloads and verifies Audiveris 5.11.0 and English OCR data under the project’s ignored `.local` directory. No system-wide installation is needed.
+## Quick start
+
+Use Git, Node.js with npm, and a modern browser. Keyleaf has been tested with Node.js 25 and Chrome.
 
 ```sh
+git clone https://github.com/dougluz/keyleaf.git
+cd keyleaf
 npm ci
-npm run setup:omr
 npm run build
 npm start
 ```
 
-Open [localhost:5173](http://localhost:5173) to try the live demo or bookmark [the player](http://localhost:5173/practice/) to go straight to practice. Both pages use the same Vite build and Express server. The demo uses a copy of the built-in study engraved at build time and does not change your saved song or tempo.
+Open [localhost:5173](http://localhost:5173/) and select **Play demo** to try the nine-measure opening study of Beethoven’s *Moonlight Sonata*. Drag the score, change the tempo, or play the on-screen keys. The demo leaves your saved piece and tempo alone.
 
-Set `PORT` to change the loopback port. For development, use `npm run dev` in place of build and start. Both commands include the recognition endpoint. A static build alone supports MusicXML and PDF viewing.
+Select **Open app** or bookmark [the practice player](http://localhost:5173/practice/) to return to your library. MusicXML playback and PDF viewing work immediately. To turn a printed PDF into playable notes, set up recognition below.
 
-On other platforms, install [Audiveris](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) separately. Set `AUDIVERIS_BIN` to its executable and `TESSDATA_PREFIX` to the directory containing the full English trained data. These overrides also work on Linux.
+## PDF recognition
 
-## Practice
+On **Ubuntu x86-64**, run this once from the project directory. The script needs Bash, curl, sha256sum, and dpkg-deb. It verifies and extracts Audiveris 5.11.0 and English OCR data into the ignored `.local/` directory.
 
-- **Import PDF** saves the original in this browser’s IndexedDB. Keep the tab open during recognition. You can use the metronome or open a different piece while waiting. If a scan is interrupted, open the saved PDF and choose **Read notes**.
-- The local server processes one PDF at a time, up to 50 MB and 15 minutes per attempt. It uses a temporary working directory and removes it after conversion. The library belongs to this browser profile and origin. Clearing site data removes it. Keep your original files.
-- On multicore machines Audiveris processes groups of staves on the same page in parallel. Pages are still processed in order. Start with `KEYLEAF_OMR_PARALLEL=0 npm start` to use Audiveris’s default settings.
-- When importing another copy of a PDF, Keyleaf checks its SHA-256 digest against same-size originals in the library. An exact match can reuse the automatic transcription. Manually attached corrections stay with their original entry. **Read notes** always runs recognition again.
-- Clean, printed scores work best. Recognition can miss notes, rhythms, slurs and tempo marks. Compare **Original PDF** with **Follow notes**. Use **Attach MusicXML** in the original view to replace a transcription. Multiple recognized movements have a part selector.
-- The player uses one steady quarter-note tempo. It looks for a MusicXML tempo or readable BPM marking on page one. If missing, the starting value is 80 BPM. Click the number to enter 20–300 BPM. Tempo edits are saved per piece.
-- Click the staff or drag the timeline to seek. Use Space to play or pause and the arrow keys to change measures when the page has focus. **Metronome** works with or without playback.
-- Choose **Loop**, then drag across the notes or tap the first and last notes. You can scroll between taps. Both notes are included. Drag either green edge to adjust the passage. Press **Play** if paused. Choose **Loop** again to turn it off, or select **Whole song** when choosing the passage to repeat the entire piece.
-- Choose **Left**, **Both**, or **Right** above the score. For two-staff piano scores, Keyleaf assigns the upper staff to the right hand and the lower staff to the left. The other staff stays visible but dimmed. Playback, keyboard cues and MIDI practice follow the selected hand. Scores without a clear two-staff split use **All notes**.
-- **Connect MIDI** requests Web MIDI input in a compatible browser on localhost or HTTPS. Play notes to see their names. **Keyboard** hides or shows the playable on-screen piano.
-- Turn on **Wait for MIDI** and press **Play**. The cursor waits for the displayed pitch and octave. Hold the required notes of a chord together, in any order. Release and strike repeated notes again. The metronome can continue independently. A passage loop returns to its first chord when you finish it. Disconnecting the MIDI keyboard pauses practice.
+```sh
+npm run setup:omr
+```
 
-## Checks
+On other systems, install [Audiveris](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) separately. Before starting Keyleaf, set `AUDIVERIS_BIN` to its executable and `TESSDATA_PREFIX` to the directory containing the full [English OCR data](https://github.com/tesseract-ocr/tessdata/blob/main/eng.traineddata).
 
-`npm test` runs unit tests. With the server running, `npm run smoke` checks the home page demo, import shortcut, Chrome playback, controls, cue alignment, simulated MIDI and MusicXML library persistence. To include local PDF recognition, run `TEST_PDF=/absolute/path/to/printed-score.pdf npm run smoke` with a short readable score. Set `APP_URL` to override the address.
+1. Choose **Import a score** on the home page or **Import PDF** in the player. Drop in a file, check its title, and select **Save to library**.
+2. Keep the tab open during recognition. You can view the original, use the metronome, or practice another piece. If recognition stops, reopen the saved PDF and choose **Read notes**.
+3. Compare **Original PDF** with **Follow notes**. Clear, printed scores work best. Note pitches, rhythms, slurs, and tempo markings can be misread. To correct a transcription, switch to the original and select **Attach MusicXML**.
 
-### Import benchmark
+If you already have a partwise MusicXML file (`.musicxml`, `.xml`, or compressed `.mxl`), import it directly to skip recognition. Scores with multiple recognized movements have a part selector.
 
-With the app running locally, run `npm run bench:import -- /path/to/score.pdf /path/to/piece.mxl`. Chrome measures the time from submitting the import form to the rendered playhead, including browser storage and engraving. App startup and selecting the file are excluded. The benchmark uses isolated browser profiles, prints the individual measurements in milliseconds and reports the median of three runs per file.
+### Your library and files
 
-- Set `RUNS=5` to change the sample count, or `REIMPORT=1` to time a second copy of each PDF in the same profile separately.
-- For a comparison, set `BASELINE_URL` and `APP_URL` to two local Keyleaf servers. Their order alternates between runs. The script also compares the saved MusicXML, ignoring temporary PDF paths. Matching output confirms consistency with the baseline. Transcription accuracy still requires checking the printed page.
+Keyleaf stores the library in IndexedDB for the current browser profile and site address. **Keep your original files.** Clearing site data removes the library. Switching browsers, hosts, or ports opens a different library.
 
-## Credits
+The local Express server processes one PDF at a time, up to 50 MB and 15 minutes per attempt. It removes temporary files after conversion. An identical PDF can reuse a saved automatic transcription. Keyleaf checks the file size and SHA-256 digest first. Manually attached corrections stay with their own library entry. **Read notes** always runs recognition again.
 
-- [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The local MP3 samples are a subset of the [Tone.js distribution](https://github.com/Tonejs/audio/tree/master/salamander).
-- [Verovio](https://www.verovio.org/) provides music engraving and note timing. [PDF.js](https://mozilla.github.io/pdf.js/) displays original pages. [Audiveris](https://github.com/Audiveris/audiveris) runs separately for optical music recognition with [Tesseract data](https://github.com/tesseract-ocr/tessdata).
-- The opening study is a short practice arrangement of Beethoven’s Op. 27 No. 2 with a sustained ending. The landscape was generated for Keyleaf.
+## Practice controls
+
+![Right-hand practice with the bass staff dimmed, a passage selected in green, and the next piano key glowing](docs/images/passage.png)
+
+| To practice | What to do |
+| --- | --- |
+| A difficult passage | Choose **Loop** and drag across the notes or tap the first and last notes. Both endpoints count. Drag the green edges to refine the loop. Choose **Loop** again to clear it. |
+| A whole piece | Choose **Loop**, then **Whole song**. Press **Play** if paused. |
+| One hand | Choose **Left**, **Right**, or **Both**. On two-staff scores, Keyleaf uses the upper staff for the right hand and the lower staff for the left. Other scores use **All notes**. |
+| At a slower tempo | Click the BPM value to enter 20–300. Each piece keeps one steady tempo. Keyleaf checks MusicXML and the first PDF page for a tempo, then defaults to 80 BPM. **Metronome** also works independently. |
+| With visual cues | Toggle **Keyboard**. Dark green marks pressed keys and a soft glow shows what comes next. |
+| From another measure | Tap a note, drag the score, or scrub the timeline. With the page focused, use the left and right arrow keys to change measures and Space to play or pause. |
+
+### Wait for MIDI
+
+Connect a MIDI keyboard and choose **Connect MIDI** in a browser with Web MIDI support on localhost or HTTPS. Allow access, select a hand, turn on **Wait for MIDI**, and press **Play**.
+
+The cursor waits for the correct pitch and octave. For a chord, hold all required notes together in any order. Release and strike repeated notes again. A loop returns to its first chord after the last one, and disconnecting the keyboard pauses practice.
+
+## Development
+
+The home page and player share one React project, Vite build, and Express server. Vite engraves the demo at build time, so the home page can play the study without downloading the full Verovio engine. Both pages use the same playback, notation, and keyboard components.
+
+Run `npm run dev` for development or `npm run build` followed by `npm start` for the production build. Both serve the recognition endpoint on the loopback interface. Set `PORT` to change the default port. On multicore machines, Audiveris can process groups of staves in parallel while preserving page order. Set `KEYLEAF_OMR_PARALLEL=0` to use the Audiveris defaults.
+
+### Tests and benchmarks
+
+```sh
+npm test
+```
+
+With the server running, use a second terminal for the Chrome checks. Set `APP_URL` if you changed the server address. The PDF check needs a short, readable score and a working Audiveris setup.
+
+```sh
+npm run smoke
+TEST_PDF=/path/to/score.pdf npm run smoke
+npm run bench:import -- /path/to/score.pdf /path/to/piece.mxl
+```
+
+The smoke test covers the demo, import shortcut, playback, loops, hand selection, simulated MIDI input, and library persistence. The benchmark measures import submission through the first rendered playhead, including storage and engraving. It excludes startup and file selection.
+
+- Set `RUNS` to change the default of three runs per file. The benchmark prints each timing and the median.
+- Set `REIMPORT=1` to measure a second copy of each PDF in the same browser profile.
+- Set `BASELINE_URL` and `APP_URL` to compare two local builds. The benchmark alternates their order and compares saved MusicXML after removing temporary paths. Matching results establish consistency. Check accuracy against the printed score.
+
+## Piano sample credits
+
+The piano you hear in Keyleaf was recorded by **Alexander Holm** for [Salamander Grand Piano v3](https://archive.org/details/SalamanderGrandPianoV3), released under [Creative Commons Attribution 3.0 Unported (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/).
+
+Keyleaf bundles 30 unmodified MP3 files from the [Tone.js Salamander distribution](https://github.com/Tonejs/audio/tree/efd8296360f9526e379bfbe5c1698ff54d6a1d34/salamander). The player adjusts playback speed to sound the notes between samples. [Attribution travels with the audio files](public/piano/CREDITS.txt).
+
+### Other credits
+
+- [Verovio](https://www.verovio.org/) engraves the notation and provides note timing.
+- [PDF.js](https://mozilla.github.io/pdf.js/) displays original PDF pages. [Audiveris](https://github.com/Audiveris/audiveris) runs separately for optical music recognition using [Tesseract data](https://github.com/tesseract-ocr/tessdata).
+- The demo is a short practice arrangement of Ludwig van Beethoven’s Piano Sonata No. 14, Op. 27 No. 2, with a sustained ending. The landscape artwork was generated for Keyleaf.

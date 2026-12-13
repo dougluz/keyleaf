@@ -1,5 +1,10 @@
-Salamander Grand Piano v3 by Alexander Holm
+Salamander Grand Piano v3
+Piano recordings by Alexander Holm
+https://archive.org/details/SalamanderGrandPianoV3
 https://github.com/sfzinstruments/SalamanderGrandPiano
-Creative Commons Attribution 3.0 Unported
+
+Creative Commons Attribution 3.0 Unported (CC BY 3.0)
 https://creativecommons.org/licenses/by/3.0/
-Unmodified MP3 files selected from https://github.com/Tonejs/audio/tree/master/salamander
+
+Keyleaf includes 30 unmodified MP3 samples from the Tone.js distribution.
+https://github.com/Tonejs/audio/tree/efd8296360f9526e379bfbe5c1698ff54d6a1d34/salamander
