@@ -118,7 +118,7 @@ export function Controls({
             <SkipBack />
           </button>
           <button
-            disabled={!total}
+            disabled={!total || !p.hasNotes}
             className="play"
             title={p.playing ? 'Pause (Space)' : 'Play (Space)'}
             aria-label={p.playing ? 'Pause' : 'Play'}

@@ -1,8 +1,17 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import { createSchedule, passage, positionAt } from './passage'
-import { initAudio, silence, click, prepare, piano, setVolume } from './audio'
+import { handNotes, practiceSteps, midiFollower } from './practice'
+import {
+  initAudio,
+  releaseNote,
+  silence,
+  click,
+  prepare,
+  piano,
+  setVolume,
+} from './audio'
 
-export function usePlayer(score, initialTempo) {
+export function usePlayer(score, initialTempo, midi) {
   const [playbackPosition, showPosition] = useState(0)
   const [previewPosition, setPreview] = useState(null)
   const position = previewPosition ?? playbackPosition
@@ -10,11 +19,20 @@ export function usePlayer(score, initialTempo) {
   const [tempo, setTempo] = useState(initialTempo)
   const [playing, play] = useState(false)
   const scrubbing = previewPosition !== null && playing
+  const [hand, setHand] = useState('both')
+  const [waiting, setWaiting] = useState(false)
+  const notes = useMemo(() => handNotes(score, hand), [score, hand])
   const [loop, setLoop] = useState(null)
+  const steps = useMemo(() => practiceSteps(notes, loop), [notes, loop])
+  const next = steps.findIndex((step) => step.beat > position)
+  const upcoming = (next < 0 && loop ? steps[0] : steps[next])?.pitches ?? []
+  const target = waiting ? steps.find((step) => step.beat === position) : null
   const [selection, setSelection] = useState(null)
   useEffect(() => {
     setSelection(null)
     setLoop(null)
+    setHand('both')
+    setWaiting(false)
   }, [score])
   const [metronome, tick] = useState(false)
   const [volume, volumeTo] = useState(0.85)
@@ -58,7 +76,20 @@ export function usePlayer(score, initialTempo) {
     play(selection.resume)
     setSelection(null)
   }
+  function toggleWaiting() {
+    initAudio()
+    if (!waiting && !midi.connected) {
+      play(false)
+      midi.connect()
+    }
+    setWaiting(!waiting)
+  }
   const toggle = () => {
+    if (!playing && waiting && !midi.connected) {
+      midi.connect()
+      return
+    }
+    if (!steps.length) return
     setSelection(null)
     initAudio()
     if (!playing && cursor.current >= score.length) seek(0)
@@ -71,10 +102,60 @@ export function usePlayer(score, initialTempo) {
   }
   const options = useRef({})
   options.current = { metronome }
-  const standalone = metronome && !playing && !selection?.resume
+  const timed = playing && !waiting
+  const standalone = metronome && !timed && !selection?.resume
+  useLayoutEffect(() => {
+    if (!waiting || !score || scrubbing || selection) return
+    if (!steps.length || !midi.connected) {
+      play(false)
+      return
+    }
+    const follower = midiFollower(steps, cursor.current, !!loop)
+    function pointToTarget() {
+      cursor.current = follower.target?.beat ?? score.length
+      showPosition(cursor.current)
+      if (!follower.target) {
+        play(false)
+        tick(false)
+      }
+    }
+    if (cursor.current < score.length || playing) pointToTarget()
+    if (!playing) return
+    const ctx = initAudio()
+    prepare(notes)
+    const voices = new Map()
+    midi.receiver.current = (pitch, down) => {
+      if (down) {
+        voices.set(pitch, piano(pitch, ctx.currentTime, 8))
+      } else {
+        releaseNote(voices.get(pitch))
+        voices.delete(pitch)
+      }
+      if (follower.input(pitch, down)) pointToTarget()
+    }
+    return () => {
+      midi.receiver.current = null
+      voices.forEach(releaseNote)
+    }
+  }, [
+    waiting,
+    score,
+    playing,
+    scrubbing,
+    selection,
+    steps,
+    loop,
+    midi.connected,
+    midi.receiver,
+    revision,
+    notes,
+  ])
+  useEffect(() => {
+    if (!steps.length && playing) play(false)
+  }, [steps, playing])
   useEffect(() => setVolume(volume), [volume])
   useEffect(() => {
-    if (scrubbing || (!playing && !standalone)) return
+    if (scrubbing || (!timed && !standalone)) return
     const ctx = initAudio()
     setVolume(volume)
     let dead = false,
@@ -82,12 +163,12 @@ export function usePlayer(score, initialTempo) {
       frame
     // Schedule slightly ahead on the audio clock. Rendering never drives audio timing.
     async function start() {
-      if (playing) await prepare(score.notes)
+      if (timed) await prepare(notes)
       if (dead) return
-      const origin = playing ? cursor.current : 0
+      const origin = timed ? cursor.current : 0
       const seconds = 60 / tempo
       const zero = ctx.currentTime + 0.025 - origin * seconds
-      const queue = playing && createSchedule(score, loop, origin)
+      const queue = timed && createSchedule({ ...score, notes }, loop, origin)
       let nextBeat = 0
       function playNote(pitch, beat, duration, remaining) {
         piano(
@@ -103,7 +184,7 @@ export function usePlayer(score, initialTempo) {
       function schedule() {
         const now = (ctx.currentTime - zero) / seconds
         const ahead = now + 0.12 / seconds
-        if (!playing) {
+        if (!timed) {
           nextBeat = Math.max(nextBeat, Math.ceil(now - 0.05))
           while (nextBeat < ahead) {
             playClick(nextBeat, nextBeat % 4 === 0)
@@ -126,7 +207,7 @@ export function usePlayer(score, initialTempo) {
         showPosition(cursor.current)
         frame = requestAnimationFrame(update)
       }
-      if (playing) update()
+      if (timed) update()
       timer = setInterval(schedule, 30)
       schedule()
     }
@@ -137,7 +218,7 @@ export function usePlayer(score, initialTempo) {
       cancelAnimationFrame(frame)
       silence()
     }
-  }, [playing, standalone, tempo, revision, score, scrubbing, loop])
+  }, [timed, standalone, tempo, revision, score, scrubbing, loop, notes])
   const bar = score
     ? Math.max(
         0,
@@ -151,6 +232,14 @@ export function usePlayer(score, initialTempo) {
     seek(loop && target >= loop.end ? loop.start : target)
   }
   return {
+    hand,
+    setHand,
+    notes,
+    waiting,
+    toggleWaiting,
+    target,
+    upcoming,
+    hasNotes: steps.length > 0,
     playing,
     toggle,
     seek,

@@ -13,6 +13,7 @@ export async function engrave(xml) {
   try {
     tk.setOptions({
       breaks: 'none',
+      svgAdditionalAttribute: ['staff@n'],
       header: 'none',
       footer: 'none',
       adjustPageHeight: true,
@@ -48,14 +49,35 @@ export async function engrave(xml) {
     // Grace notes at the final boundary cannot form a playable interval.
     while (notes.length && notes.at(-1).start >= length) notes.pop()
     if (!notes.length || !length) throw new Error('No playable notes')
-    const markup = DOMPurify.sanitize(tk.renderToSVG(1), {
+    const svg = DOMPurify.sanitize(tk.renderToSVG(1), {
+      RETURN_DOM: true,
       ADD_TAGS: ['use'],
       USE_PROFILES: { svg: true },
       FORBID_TAGS: ['style', 'image', 'a', 'animate', 'set'],
     })
+    // Use the written staff, even when the right hand plays below middle C.
+    const staffByNote = new Map()
+    const staves = new Set()
+    for (const staff of svg.querySelectorAll('.staff')) {
+      const number = staff.getAttribute('data-n')
+      staves.add(number)
+      for (const element of staff.querySelectorAll('.note')) {
+        staffByNote.set(element.id, number)
+      }
+    }
+    for (const note of notes) {
+      const staff = staffByNote.get(note.id.replace(/-rend\d+$/, ''))
+      note.hand = staff === '1' ? 'right' : staff === '2' ? 'left' : null
+    }
+    const splitHands =
+      staves.size === 2 &&
+      notes.every((n) => n.hand) &&
+      notes.some((n) => n.hand === 'left') &&
+      notes.some((n) => n.hand === 'right')
     const tempo = initialTempo(xml)
     return {
-      markup,
+      markup: svg.innerHTML,
+      splitHands,
       notes,
       measures: measures.length ? measures : [0],
       length,

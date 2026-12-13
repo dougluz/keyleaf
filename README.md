@@ -27,7 +27,9 @@ On other platforms, install [Audiveris](https://github.com/Audiveris/audiveris/r
 - The player uses one steady quarter-note tempo. It looks for a MusicXML tempo or readable BPM marking on page one. If missing, the starting value is 80 BPM. Click the number to enter 20–300 BPM. Tempo edits are saved per piece.
 - Click the staff or drag the timeline to seek. Use Space to play or pause and the arrow keys to change measures when the page has focus. **Metronome** works with or without playback.
 - Choose **Loop**, then drag across the notes or tap the first and last notes. You can scroll between taps. Both notes are included. Drag either green edge to adjust the passage. Press **Play** if paused. Choose **Loop** again to turn it off, or select **Whole song** when choosing the passage to repeat the entire piece.
+- Choose **Left**, **Both**, or **Right** above the score. For two-staff piano scores, Keyleaf assigns the upper staff to the right hand and the lower staff to the left. The other staff stays visible but dimmed. Playback, keyboard cues and MIDI practice follow the selected hand. Scores without a clear two-staff split use **All notes**.
 - **Connect MIDI** requests Web MIDI input in a compatible browser on localhost or HTTPS. Play notes to see their names. **Keyboard** hides or shows the playable on-screen piano.
+- Turn on **Wait for MIDI** and press **Play**. The cursor waits for the displayed pitch and octave. Hold the required notes of a chord together, in any order. Release and strike repeated notes again. The metronome can continue independently. A passage loop returns to its first chord when you finish it. Disconnecting the MIDI keyboard pauses practice.
 
 ## Checks
 

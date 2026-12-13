@@ -1145,3 +1145,136 @@ form input:not([type='file']) {
     padding: 7px 4px;
   }
 }
+
+.scoreTop {
+  flex-wrap: wrap;
+}
+.status {
+  flex: 1;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.viewTools {
+  flex: 1;
+  justify-content: flex-end;
+}
+.practiceTools,
+.hands,
+.waitMode {
+  display: flex;
+  align-items: center;
+}
+.practiceTools {
+  gap: 20px;
+  font-size: 14px;
+  color: #405749;
+}
+.hands {
+  background: #eff1eb;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.hands button {
+  padding: 6px 12px;
+  gap: 6px;
+  border-radius: 8px;
+}
+.hands svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.hands .leftHand {
+  transform: scaleX(-1);
+}
+.hands button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+.waitMode {
+  padding: 8px 5px;
+  gap: 8px;
+}
+.waitSwitch {
+  display: block;
+  width: 31px;
+  height: 18px;
+  background: #b2bdb5;
+  border-radius: 15px;
+  padding: 3px;
+}
+.waitSwitch::after {
+  content: '';
+  display: block;
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #0002;
+  transition: transform 0.15s;
+}
+.waitMode[aria-pressed='true'] .waitSwitch {
+  background: var(--green);
+}
+.waitMode[aria-pressed='true'] .waitSwitch::after {
+  transform: translateX(13px);
+}
+.practicePrompt,
+.waitMode[aria-pressed='true'] {
+  color: var(--green);
+  font-weight: 650;
+}
+.unsplit {
+  color: var(--muted);
+  cursor: help;
+}
+.notation[data-hand='left'] .staff[data-n='1'],
+.notation[data-hand='right'] .staff[data-n='2'] {
+  opacity: 0.27;
+}
+@media (max-width: 940px) {
+  .practiceTools {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .hands button {
+    padding: 6px 9px;
+  }
+  .status {
+    gap: 6px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 800px) {
+  .practiceTools {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .scoreTop {
+    row-gap: 4px;
+  }
+  .status {
+    flex: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .hands button {
+    padding: 6px 10px;
+  }
+  .practiceTools svg.lucide {
+    display: none;
+  }
+  .practicePrompt {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .practiceTools {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .hands button {
+    padding-inline: 7px;
+  }
+}

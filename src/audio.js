@@ -53,15 +53,16 @@ function voice(node, at, volume, duration, release, limit = Infinity) {
   node.stop(at + Math.min(limit, duration + release * 6))
   return entry
 }
-export function silence() {
-  if (!context) return
+export function releaseNote(entry) {
+  if (!sounding.has(entry)) return
   const at = context.currentTime
-  for (const { gain, node } of sounding) {
-    gain.gain.cancelScheduledValues(at)
-    gain.gain.setTargetAtTime(0, at, 0.012)
-    node.stop(at + 0.05)
-  }
-  sounding.clear()
+  entry.gain.gain.cancelScheduledValues(at)
+  entry.gain.gain.setTargetAtTime(0, at, 0.012)
+  entry.node.stop(at + 0.05)
+  sounding.delete(entry)
+}
+export function silence() {
+  for (const entry of sounding) releaseNote(entry)
 }
 export function piano(pitch, at, duration, limit) {
   const key = sampleKey(pitch),
@@ -70,11 +71,11 @@ export function piano(pitch, at, duration, limit) {
     const source = context.createBufferSource()
     source.buffer = buffer
     source.playbackRate.value = 2 ** ((pitch - key) / 12)
-    voice(source, at, 0.62, Math.max(0.07, duration * 0.94), 0.16, limit)
+    return voice(source, at, 0.62, Math.max(0.07, duration * 0.94), 0.16, limit)
   } else {
     const osc = context.createOscillator()
     osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12)
-    voice(osc, at, 0.1, duration, 0.08, limit)
+    return voice(osc, at, 0.1, duration, 0.08, limit)
   }
 }
 export function click(at, accent) {

@@ -22,7 +22,8 @@ import { engrave } from './score'
 import { Sheet, Pdf } from './Sheet'
 import { Piano } from './Piano'
 import { Controls } from './Controls'
-import { Midi } from './Midi'
+import { Midi, useMidi } from './Midi'
+import { PracticeTools, PracticePrompt } from './PracticeTools'
 import { Import, Library } from './Library'
 import { usePlayer } from './usePlayer'
 
@@ -36,7 +37,7 @@ function App() {
   const [modal, show] = useState(null)
   const [pending, reading] = useState(null)
   const [message, alert] = useState('')
-  const [held, setHeld] = useState([])
+  const midi = useMidi()
   const song = songs.find((s) => s.id === current) || demo
   useEffect(() => {
     values()
@@ -127,7 +128,7 @@ function App() {
             My library
             <ChevronDown size={15} />
           </button>
-          <Midi held={held} setHeld={setHeld} />
+          <Midi midi={midi} />
           <button className="primary" onClick={() => show('import')}>
             <Upload />
             Import PDF
@@ -143,7 +144,7 @@ function App() {
         key={song.id}
         song={song}
         pending={pending}
-        held={held}
+        midi={midi}
         scan={scan}
         attach={attach}
         modal={modal}
@@ -164,7 +165,7 @@ function App() {
   )
 }
 
-function Practice({ song, pending, scan, held, attach, modal }) {
+function Practice({ song, pending, scan, midi, attach, modal }) {
   const [part, choose] = useState(0)
   const xml = song.parts?.[part] || song.xml
   const [score, setScore] = useState(null)
@@ -179,6 +180,7 @@ function Practice({ song, pending, scan, held, attach, modal }) {
   const p = usePlayer(
     score,
     +localStorage[saved] || +localStorage[printed] || 80,
+    midi,
   )
   const [manual, markManual] = useState(!!localStorage[saved])
   const loading = pending === song.id
@@ -262,13 +264,21 @@ function Practice({ song, pending, scan, held, attach, modal }) {
         ) : (
           <div className="scoreTop">
             <div className="status">
-              {score && !showPDF && (
+              {score && (
+                <PracticePrompt
+                  player={p}
+                  connected={midi.connected}
+                  complete={p.position >= score.length}
+                />
+              )}
+              {score && !showPDF && !p.waiting && p.hasNotes && (
                 <span>
                   Measure <b>{p.bar + 1}</b> <span className="of">/</span>{' '}
                   {score.measures.length}
                 </span>
               )}
               {score &&
+                !p.waiting &&
                 !score.explicitTempo &&
                 !localStorage[printed] &&
                 !manual && (
@@ -345,6 +355,7 @@ function Practice({ song, pending, scan, held, attach, modal }) {
                 )
               )}
             </div>
+            {score && <PracticeTools player={p} score={score} />}
             <div className="viewTools">
               <button
                 aria-label="Zoom out"
@@ -392,6 +403,7 @@ function Practice({ song, pending, scan, held, attach, modal }) {
             score={score}
             zoom={zoom}
             position={p.position}
+            hand={p.hand}
             seek={p.seek}
             loop={p.loop}
             selection={p.selection}
@@ -426,7 +438,14 @@ function Practice({ song, pending, scan, held, attach, modal }) {
         }}
       />
       {keyboard && (
-        <Piano loop={p.loop} score={score} position={p.position} held={held} />
+        <Piano
+          upcoming={p.upcoming}
+          score={score}
+          notes={p.notes}
+          target={p.target}
+          position={p.position}
+          held={midi.held}
+        />
       )}
     </>
   )

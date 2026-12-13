@@ -33,6 +33,7 @@ function xAt(points, position) {
 
 export function Sheet({
   score,
+  hand,
   position,
   seek,
   zoom,
@@ -178,6 +179,7 @@ export function Sheet({
   return (
     <div
       className={selection ? 'notation selecting' : 'notation'}
+      data-hand={hand}
       ref={area}
       onPointerDown={start}
       onPointerMove={slide}

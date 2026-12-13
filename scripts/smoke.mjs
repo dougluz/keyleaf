@@ -204,6 +204,75 @@ try {
   await page.locator('.midi').getByText('C4').waitFor()
   await page.evaluate(() => window.input.onmidimessage({ data: [128, 60, 0] }))
   await page.locator('.midi').getByText('MIDI connected').waitFor()
+  // Use the demo's opening chord: left C#2 + C#3 and right G#3.
+  const midiNotes = (...pitches) =>
+    page.evaluate((notes) => {
+      for (const n of notes)
+        window.input.onmidimessage({
+          data: [n > 0 ? 144 : 128, Math.abs(n), n > 0 ? 90 : 0],
+        })
+    }, pitches)
+  const cueNames = () =>
+    page
+      .locator('.key.cue')
+      .evaluateAll((keys) => keys.map((k) => k.getAttribute('aria-label')))
+  await button('Previous measure').click()
+  await button('Left hand').click()
+  assert.deepEqual(await cueNames(), ['C♯2', 'C♯3'])
+  await button('Right hand').click()
+  assert.deepEqual(await cueNames(), ['G♯3'])
+  await button('Both hands').click()
+  await button('Wait for MIDI').click()
+  await button('Play').click()
+  await page.waitForTimeout(350)
+  assert.equal(await progress(), 0, 'wait mode has no clock advancement')
+  await midiNotes(68, -68, 37, 49)
+  await page.waitForTimeout(90)
+  assert.equal(await progress(), 0, 'wrong octave and partial chords must wait')
+  await midiNotes(56, -56, -37, -49)
+  await page.waitForFunction(
+    () => Number(document.querySelector('.timeline input').value) > 0,
+  )
+  assert.ok(Math.abs((await progress()) - 1 / 3) < 0.001)
+  assert.deepEqual(await cueNames(), ['C♯4'])
+  await midiNotes(61, -61, 64, -64)
+  await page.waitForFunction(
+    () => Number(document.querySelector('.timeline input').value) === 1,
+  )
+  await button('Pause').click()
+  await midiNotes(56, -56)
+  assert.equal(await progress(), 1)
+  await button('Previous measure').click()
+  await button('Left hand').click()
+  await button('Play').click()
+  await midiNotes(56, -56, 49, 37, -37, -49)
+  await page.waitForFunction(
+    () => Number(document.querySelector('.timeline input').value) === 4,
+  )
+  await button('Pause').click()
+  await button('Previous measure').click()
+  await button('Right hand').click()
+  await button('Loop').click()
+  await drag(await point(noteheads.nth(0)), await point(noteheads.nth(2)))
+  await button('Play').click()
+  await midiNotes(56, -56, 61, -61)
+  await page.waitForFunction(
+    () => Number(document.querySelector('.timeline input').value) > 0.6,
+  )
+  await midiNotes(64, -64)
+  await page.waitForFunction(
+    () => Number(document.querySelector('.timeline input').value) === 0,
+  )
+  await button('Disconnect MIDI').click()
+  await button('Play').waitFor()
+  await page.waitForTimeout(150)
+  assert.equal(
+    await progress(),
+    0,
+    'unplugging cannot resume automatic playback',
+  )
+  await button('Wait for MIDI').click()
+  await button('Loop').click()
   await button('Import PDF').click()
   const pdf = process.env.TEST_PDF
   await page.locator('input[type=file]').setInputFiles(
@@ -237,7 +306,7 @@ try {
   await page.getByRole('heading', { name: demo.title }).waitFor()
   assert.deepEqual(errors, [])
   console.log(
-    'Passed playback, passage loops, metronome, tempo, cursor, keyboard, simulated MIDI, import, reload and deletion.',
+    'Passed playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, import, reload and deletion.',
   )
 } finally {
   await browser.close()

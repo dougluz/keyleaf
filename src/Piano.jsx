@@ -4,29 +4,16 @@ const black = (p) => [1, 3, 6, 8, 10].includes(p % 12)
 const keys = Array.from({ length: 88 }, (_, i) => 21 + i)
 const whites = keys.filter((p) => !black(p))
 
-export function Piano({ score, position, held, loop }) {
+export function Piano({ score, notes, target, upcoming, position, held }) {
   const [pressed, press] = useState([])
-  const { cue, upcoming } = useMemo(() => {
-    if (!score) return { cue: [], upcoming: [] }
-    const current = score.notes.filter(
-      (n) => n.start <= position && n.end > position,
-    )
-    const upcoming = []
-    let first = score.notes.findIndex((n) => n.start > position)
-    if (loop && (first < 0 || score.notes[first].start >= loop.end)) {
-      first = score.notes.findIndex((n) => n.start >= loop.start)
-    }
-    for (
-      let i = first;
-      i >= 0 &&
-      i < score.notes.length &&
-      score.notes[i].start === score.notes[first].start;
-      i++
-    ) {
-      upcoming.push(score.notes[i].pitch)
-    }
-    return { cue: current.map((n) => n.pitch), upcoming }
-  }, [score, position, loop])
+  const cue = useMemo(
+    () =>
+      target?.pitches ??
+      notes
+        .filter((n) => n.start <= position && n.end > position)
+        .map((n) => n.pitch),
+    [notes, target, position],
+  )
   const bounds = useMemo(() => {
     const pitches = score?.notes.map((n) => n.pitch) || [60]
     const min = Math.min(36, ...pitches),
