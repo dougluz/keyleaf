@@ -9,7 +9,8 @@
     "build": "vite build",
     "setup:omr": "bash scripts/setup-omr.sh",
     "test": "node --test",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "bench:import": "node scripts/bench-import.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

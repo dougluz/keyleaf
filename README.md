@@ -23,6 +23,8 @@ On other platforms, install [Audiveris](https://github.com/Audiveris/audiveris/r
 
 - **Import PDF** saves the original in this browser’s IndexedDB. Keep the tab open during recognition. You can use the metronome or open a different piece while waiting. If a scan is interrupted, open the saved PDF and choose **Read notes**.
 - The local server processes one PDF at a time, up to 50 MB and 15 minutes per attempt. It uses a temporary working directory and removes it after conversion. The library belongs to this browser profile and origin. Clearing site data removes it. Keep your original files.
+- On multicore machines Audiveris processes groups of staves on the same page in parallel. Pages are still processed in order. Start with `KEYLEAF_OMR_PARALLEL=0 npm start` to use Audiveris’s default settings.
+- When importing another copy of a PDF, Keyleaf checks its SHA-256 digest against same-size originals in the library. An exact match can reuse the automatic transcription. Manually attached corrections stay with their original entry. **Read notes** always runs recognition again.
 - Clean, printed scores work best. Recognition can miss notes, rhythms, slurs and tempo marks. Compare **Original PDF** with **Follow notes**. Use **Attach MusicXML** in the original view to replace a transcription. Multiple recognized movements have a part selector.
 - The player uses one steady quarter-note tempo. It looks for a MusicXML tempo or readable BPM marking on page one. If missing, the starting value is 80 BPM. Click the number to enter 20–300 BPM. Tempo edits are saved per piece.
 - Click the staff or drag the timeline to seek. Use Space to play or pause and the arrow keys to change measures when the page has focus. **Metronome** works with or without playback.
@@ -34,6 +36,13 @@ On other platforms, install [Audiveris](https://github.com/Audiveris/audiveris/r
 ## Checks
 
 `npm test` runs unit tests. With the server running, `npm run smoke` checks Chrome playback, controls, cue alignment, simulated MIDI and MusicXML library persistence. To include local PDF recognition, run `TEST_PDF=/absolute/path/to/printed-score.pdf npm run smoke` with a short readable score. Set `APP_URL` to override the address.
+
+### Import benchmark
+
+With the app running locally, run `npm run bench:import -- /path/to/score.pdf /path/to/piece.mxl`. Chrome measures the time from submitting the import form to the rendered playhead, including browser storage and engraving. App startup and selecting the file are excluded. The benchmark uses isolated browser profiles, prints the individual measurements in milliseconds and reports the median of three runs per file.
+
+- Set `RUNS=5` to change the sample count, or `REIMPORT=1` to time a second copy of each PDF in the same profile separately.
+- For a comparison, set `BASELINE_URL` and `APP_URL` to two local Keyleaf servers. Their order alternates between runs. The script also compares the saved MusicXML, ignoring temporary PDF paths. Matching output confirms consistency with the baseline. Transcription accuracy still requires checking the printed page.
 
 ## Credits
 

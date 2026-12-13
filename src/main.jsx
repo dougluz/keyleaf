@@ -18,6 +18,7 @@ import '@fontsource-variable/dm-sans'
 import './style.css'
 import { demo } from './moonlight'
 import { musicXML } from './archive'
+import { matchingParts } from './reuse'
 import { engrave } from './score'
 import { Sheet, Pdf } from './Sheet'
 import { Piano } from './Piano'
@@ -66,9 +67,14 @@ function App() {
     await set(song.id, song)
     setSongs((before) => before.map((s) => (s.id === song.id ? song : s)))
   }
-  async function scan(item) {
+  async function scan(item, { reuse = false } = {}) {
     reading(item.id)
     try {
+      const cached = reuse && (await matchingParts(item, songs))
+      if (cached) {
+        await replace({ ...item, parts: cached, error: null, xml: cached[0] })
+        return
+      }
       const response = await fetch('/api/read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/pdf' },
@@ -98,7 +104,7 @@ function App() {
     await set(item.id, item)
     setSongs((items) => [item, ...items])
     open(item)
-    if (item.pdf && !pending) scan(item)
+    if (item.pdf && !pending) scan(item, { reuse: true })
   }
   async function attach(file) {
     if (!file) return

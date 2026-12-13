@@ -2,12 +2,22 @@ import express from 'express'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { musicXML } from './src/archive.js'
 
 const app = express()
 const port = Number(process.env.PORT || 5173)
+// Parallelize independent systems on a page. Keep page order and cross-page
+// rhythm processing with Audiveris, including for multi-movement books.
+const parallelSystems =
+  availableParallelism() > 1 && process.env.KEYLEAF_OMR_PARALLEL !== '0'
+const recognitionFlags = parallelSystems
+  ? [
+      '-constant',
+      'org.audiveris.omr.ui.action.AdvancedTopics.processSystemsInParallel=true',
+    ]
+  : []
 let busy = false
 
 app.post(
@@ -36,7 +46,7 @@ app.post(
       await promisify(execFile)(
         process.env.AUDIVERIS_BIN ||
           resolve('.local/opt/audiveris/bin/Audiveris'),
-        ['-batch', '-export', '-output', dir, '--', file],
+        ['-batch', ...recognitionFlags, '-export', '-output', dir, '--', file],
         {
           cwd: dir,
           timeout: 15 * 60_000,
