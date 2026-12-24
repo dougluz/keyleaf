@@ -38,11 +38,11 @@ async function measure(url, file, run) {
       ? ['first', 'repeat']
       : ['first']) {
       const title = 'Benchmark ' + attempt
-      await page.getByRole('button', { name: 'Import PDF' }).click()
+      await page.getByRole('button', { name: /^Import (score|PDF)$/ }).click()
       await page.locator('dialog input[type=file]').setInputFiles(resolve(file))
       await page.getByLabel('Title', { exact: true }).fill(title)
       const { ms, apiMs, measures, notes } = await page.evaluate(
-        async (title) => {
+        async ({ title, pdf, attempt }) => {
           performance.clearResourceTimings()
           const start = performance.now()
           document.querySelector('dialog form').requestSubmit()
@@ -53,17 +53,30 @@ async function measure(url, file, run) {
             if (error) throw new Error(error.textContent)
             if (performance.now() - start > 925000)
               throw new Error('Import timed out')
-            if (
-              document.querySelector('h1')?.textContent === title &&
-              document.querySelector('.playhead')
-            )
-              break
+            if (document.querySelector('h1')?.textContent !== title) continue
+            if (document.querySelector('.playhead')) break
+            // Older builds scan automatically. New builds need consent only
+            // for fresh PDFs without a local transcription.
+            if (pdf && attempt === 'first') {
+              const buttons = [...document.querySelectorAll('button')]
+              const send = buttons.find((b) => b.textContent === 'Send PDF')
+              if (send) {
+                send.click()
+                pdf = false
+              } else {
+                buttons.find((b) => b.textContent === 'Read notes')?.click()
+              }
+            }
           }
           await new Promise(requestAnimationFrame)
           const ms = Math.round(performance.now() - start)
           const api = performance.getEntriesByName(
             location.origin + '/api/read',
           )[0]
+          if (attempt === 'repeat' && api)
+            throw new Error(
+              'Reimport unexpectedly contacted the recognition server',
+            )
           return {
             ms,
             apiMs: Math.round(api?.duration || 0),
@@ -71,7 +84,7 @@ async function measure(url, file, run) {
             notes: document.querySelectorAll('.note').length,
           }
         },
-        title,
+        { title, pdf, attempt },
       )
       // Read what the app actually persisted, outside the timed interval.
       const parts = await page.evaluate(async () => {
@@ -91,7 +104,7 @@ async function measure(url, file, run) {
         return item.parts || [item.xml]
       })
       if (pdf && attempt === 'first' && apiMs === 0)
-        throw new Error('Fresh import did not run recognition')
+        throw new Error('Confirmed PDF recognition did not run')
       const hash = createHash('sha256')
         .update(
           JSON.stringify(

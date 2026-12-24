@@ -1,0 +1,24 @@
+{
+  "name": "Keyleaf",
+  "short_name": "Keyleaf",
+  "description": "Practice piano with your own sheet music.",
+  "id": "/",
+  "start_url": "/practice/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#fefdf9",
+  "background_color": "#fefdf9",
+  "icons": [
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Import a score",
+      "url": "/practice/?import",
+      "icons": [
+        { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" }
+      ]
+    }
+  ]
+}

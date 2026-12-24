@@ -10,6 +10,8 @@
     "setup:omr": "bash scripts/setup-omr.sh",
     "test": "node --test",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:library": "node scripts/smoke-library.mjs",
+    "smoke:offline": "node scripts/offline.mjs",
     "bench:import": "node scripts/bench-import.mjs"
   },
   "dependencies": {

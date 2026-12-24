@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { zipSync } from 'fflate'
+import { once } from 'node:events'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import express from 'express'
+import { chromium } from 'playwright'
+import { build } from 'vite'
+import { demo } from '../src/moonlight.js'
+
+const temp = await mkdtemp(join(tmpdir(), 'keyleaf-offline-'))
+const update = join(temp, 'update')
+const app = express()
+let files = express.static('dist')
+let sampleError = 503
+app.get('/piano/C8.mp3', (req, res, next) => {
+  if (sampleError) return res.status(sampleError).send('incomplete download')
+  next()
+})
+app.all(['/api/read', '/private/score.pdf'], (req, res) => res.send('private'))
+app.use((req, res, next) => files(req, res, next))
+
+let server, context, page
+const errors = []
+const uploads = []
+async function start(port = 0) {
+  server = app.listen(port, '127.0.0.1')
+  await once(server, 'listening')
+  return server.address().port
+}
+async function stop() {
+  server.close()
+  server.closeAllConnections()
+  await once(server, 'close')
+}
+async function launch(offline = false) {
+  context = await chromium.launchPersistentContext(join(temp, 'profile'), {
+    channel: process.env.BROWSER_CHANNEL || 'chrome',
+    offline,
+  })
+  page = context.pages()[0]
+  context.on('request', (request) => {
+    if (request.method() === 'POST') uploads.push(request.url())
+  })
+  page.setDefaultTimeout(12000)
+  page.on('pageerror', (error) => errors.push(error.message))
+}
+const button = (name) => page.getByRole('button', { name, exact: true })
+const status = (text) =>
+  page.locator('.offlineStatus').filter({ hasText: text }).waitFor()
+const checkForUpdate = () =>
+  page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    await registration.update()
+  })
+const cachesInUse = () => page.evaluate(() => caches.keys())
+const importFile = async (file) => {
+  await page.locator('dialog input[type=file]').setInputFiles(file)
+  await button('Save to library').click()
+  await page.getByRole('heading', { name: file.name.split('.')[0] }).waitFor()
+}
+
+try {
+  const port = await start()
+  const origin = 'http://127.0.0.1:' + port
+  await launch()
+  await page.goto(origin)
+  await button('Retry').waitFor()
+  assert.deepEqual(await cachesInUse(), [])
+  sampleError = 0
+  await button('Retry').click()
+  await status('Ready offline')
+  await page.waitForFunction(() => navigator.serviceWorker.controller)
+  const [first] = await cachesInUse()
+  assert.ok(first.startsWith('keyleaf-app-'))
+  const paths = await page.evaluate(async (cacheName) => {
+    const cache = await caches.open(cacheName)
+    return (await cache.keys()).map((r) => new URL(r.url).pathname)
+  }, first)
+  const all = await readdir('dist', { recursive: true, withFileTypes: true })
+  const expected = all
+    .filter((f) => f.isFile() && f.name !== 'sw.js')
+    .map((f) =>
+      join(f.parentPath, f.name).slice('dist'.length).replaceAll('\\', '/'),
+    )
+  assert.deepEqual(paths.sort(), expected.sort())
+  // An active worker alone cannot guarantee that every sample is available.
+  sampleError = 503
+  await page.evaluate(async (name) => {
+    const cache = await caches.open(name)
+    await cache.delete('/piano/C8.mp3')
+  }, first)
+  await page.reload()
+  await status('Offline setup interrupted')
+  assert.deepEqual(await cachesInUse(), [first])
+  sampleError = 0
+  await button('Retry').click()
+  await status('Ready offline')
+  assert.ok(
+    await page.evaluate(async () => !!(await caches.match('/piano/C8.mp3'))),
+  )
+  const session = await context.newCDPSession(page)
+  assert.deepEqual(
+    (await session.send('Page.getInstallabilityErrors')).installabilityErrors,
+    [],
+  )
+  const { data } = await session.send('Page.getAppManifest')
+  const manifest = JSON.parse(data)
+  assert.equal(manifest.start_url, '/practice/')
+  assert.equal(manifest.shortcuts[0].url, '/practice/?import')
+  await page.evaluate(async () => {
+    await caches.open('other-app')
+    await fetch('/api/read', { method: 'POST' })
+    await fetch('/api/read')
+    await fetch('/private/score.pdf')
+  })
+  assert.deepEqual(uploads, [origin + '/api/read'])
+  uploads.length = 0
+  await context.close()
+  await stop()
+
+  // No server, fresh Chrome process, no previous visit to the player.
+  await launch(true)
+  await page.goto(origin + manifest.start_url)
+  await page.locator('.playhead').waitFor()
+  assert.equal(
+    await page.locator('link[rel=manifest]').getAttribute('href'),
+    '/manifest.webmanifest',
+  )
+  await button('My library').click()
+  await status('Ready offline')
+  await button('Close').click()
+  await page.goto(origin)
+  await status('Ready offline')
+  await page.getByRole('link', { name: 'Import a score' }).click()
+  const blank = await context.newPage()
+  const pdf = await blank.pdf()
+  await blank.close()
+  await importFile({
+    name: 'Paper.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdf,
+  })
+  await page.waitForFunction(
+    () => document.querySelector('.pdf canvas')?.width > 400,
+  )
+  const mxl = Buffer.from(zipSync({ 'score.musicxml': Buffer.from(demo.xml) }))
+  await page.locator('.scoreTop input[type=file]').setInputFiles({
+    name: 'Correction.mxl',
+    mimeType: 'application/vnd.recordare.musicxml',
+    buffer: mxl,
+  })
+  await button('Original PDF').waitFor()
+  await context.close()
+  await launch(true)
+  await page.goto(origin + '/practice/')
+  await page.getByRole('heading', { name: 'Paper', exact: true }).waitFor()
+  await page.locator('.playhead').waitFor()
+  await button('My library').click()
+  for (const [label, name, bytes] of [
+    ['PDF', 'Paper.pdf', pdf],
+    ['attachment', 'Correction.mxl', mxl],
+  ]) {
+    const pending = page.waitForEvent('download')
+    await button('Download ' + label + ' for Paper').click()
+    const download = await pending
+    assert.equal(download.suggestedFilename(), name)
+    assert.deepEqual(await readFile(await download.path()), bytes)
+  }
+  await button('Close').click()
+  await page.goto(origin + manifest.shortcuts[0].url)
+  await importFile({
+    name: 'Practice.musicxml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(demo.xml),
+  })
+  await page.locator('.playhead').waitFor()
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.samplePlayed = true
+      return start.apply(this, args)
+    }
+  })
+  await button('Play').click()
+  await page.waitForFunction(() => window.samplePlayed)
+  await button('Pause').click()
+  for (const path of ['/api/read', '/private/score.pdf']) {
+    assert.equal(
+      await page.evaluate(async (url) => !!(await caches.match(url)), path),
+      false,
+      path,
+    )
+  }
+  console.log(
+    'Passed interrupted setup, cache repair, manifest, offline restart, PDF and MXL attachment downloads, XML and piano playback.',
+  )
+
+  // Use a second real build. A partial deployment returning 200 with the
+  // wrong bytes must leave the previous release and library intact.
+  await build({
+    logLevel: 'error',
+    build: { outDir: update },
+    plugins: [
+      {
+        name: 'update-test',
+        transformIndexHtml: (html) =>
+          html.replace('<html ', '<html data-updated="yes" '),
+      },
+    ],
+  })
+  files = express.static(update)
+  sampleError = 200
+  await start(port)
+  await context.setOffline(false)
+  await button('My library').click()
+  await checkForUpdate()
+  await button('Retry').waitFor()
+  assert.deepEqual(await cachesInUse(), [first, 'other-app'])
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('heading', { name: 'Practice' }).waitFor()
+  assert.equal(await page.locator('html').getAttribute('data-updated'), null)
+  await button('My library').click()
+  await context.setOffline(false)
+  await checkForUpdate()
+  await button('Retry').waitFor()
+  sampleError = 0
+  await button('Retry').click()
+  await status(/Close all Keyleaf tabs/)
+  assert.equal(await page.locator('html').getAttribute('data-updated'), null)
+  await page.goto('about:blank')
+  await page.goto(origin + '/practice/')
+  await page.locator('html[data-updated=yes]').waitFor()
+  await page.getByRole('heading', { name: 'Practice' }).waitFor()
+  const remaining = await cachesInUse()
+  assert.equal(remaining.length, 2)
+  assert.ok(remaining.includes('other-app') && !remaining.includes(first))
+  assert.deepEqual(
+    uploads,
+    [],
+    'No uploads during imports, restarts or reconnection',
+  )
+  assert.deepEqual(errors, [])
+  console.log(
+    'Passed failed update, retry, deferred activation, cache cleanup and library preservation.',
+  )
+} finally {
+  await context?.close()
+  if (server?.listening) await stop()
+  await rm(temp, { recursive: true, force: true })
+}
