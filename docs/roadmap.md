@@ -6,19 +6,19 @@ A pianist opens Keyleaf once online, finishes offline setup, then returns in air
 
 ## Board
 
-The offline foundations are integrated. [M4](#m4) covers library management and [M5](#m5) covers backup and restore. They can proceed independently.
+Track current status in [GitHub Issues](https://github.com/dougluz/keyleaf/issues). Each issue’s **Blocked by** and **Blocking** relationships show which work can start next.
 
-Track progress in [GitHub Issues](https://github.com/dougluz/keyleaf/issues). This table records the status at integration of M1–M3. Use each issue’s **Blocked by** and **Blocking** relationships to check what can start next.
+The first integration PR covers [M1](#m1), [M2](#m2) and [M3](#m3) together. For subsequent work, use one branch and one pull request per issue. Include `Closes #<issue number>` in the PR description and keep the issue open in **Review** until merge. After merge, check which dependent cards are ready.
 
-| Card | Work | Status | Needs | Unlocks |
-| --- | --- | --- | --- | --- |
-| [M1](#m1) | [Save scores on the device without sending them anywhere #1](https://github.com/dougluz/keyleaf/issues/1) | Done | — | [M4](#m4) |
-| [M2](#m2) | [Install Keyleaf and reopen it without a connection #2](https://github.com/dougluz/keyleaf/issues/2) | Done | — | [M6](#m6) |
-| [M3](#m3) | [Protect existing libraries and preserve imported originals #3](https://github.com/dougluz/keyleaf/issues/3) | Done | — | [M4](#m4), [M5](#m5) |
-| [M4](#m4) | [Manage scores and choose when to recognize a PDF #4](https://github.com/dougluz/keyleaf/issues/4) | Ready | [M1](#m1), [M3](#m3) | [M6](#m6) |
-| [M5](#m5) | [Download originals and restore the whole library offline #5](https://github.com/dougluz/keyleaf/issues/5) | Ready | [M3](#m3) | [M6](#m6) |
-| [M6](#m6) | [Verify a full practice session in airplane mode #6](https://github.com/dougluz/keyleaf/issues/6) | Blocked | [M2](#m2), [M4](#m4), [M5](#m5) | [M7](#m7) |
-| [M7](#m7) | [Release the offline beta and observe first use #7](https://github.com/dougluz/keyleaf/issues/7) | Blocked | [M6](#m6) | — |
+| Card | Work | Needs | Unlocks |
+| --- | --- | --- | --- |
+| [M1](#m1) | [Save scores on the device without sending them anywhere #1](https://github.com/dougluz/keyleaf/issues/1) | — | [M4](#m4) |
+| [M2](#m2) | [Install Keyleaf and reopen it without a connection #2](https://github.com/dougluz/keyleaf/issues/2) | — | [M6](#m6) |
+| [M3](#m3) | [Protect existing libraries and preserve imported originals #3](https://github.com/dougluz/keyleaf/issues/3) | — | [M4](#m4), [M5](#m5) |
+| [M4](#m4) | [Manage scores and choose when to recognize a PDF #4](https://github.com/dougluz/keyleaf/issues/4) | [M1](#m1), [M3](#m3) | [M6](#m6) |
+| [M5](#m5) | [Download originals and restore the whole library offline #5](https://github.com/dougluz/keyleaf/issues/5) | [M3](#m3) | [M6](#m6) |
+| [M6](#m6) | [Verify a full practice session in airplane mode #6](https://github.com/dougluz/keyleaf/issues/6) | [M2](#m2), [M4](#m4), [M5](#m5) | [M7](#m7) |
+| [M7](#m7) | [Release the offline beta and observe first use #7](https://github.com/dougluz/keyleaf/issues/7) | [M6](#m6) | — |
 
 ## MVP cards
 
