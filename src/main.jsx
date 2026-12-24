@@ -28,6 +28,7 @@ import './style.css'
 import { demo } from './moonlight'
 import { musicXML } from './archive'
 import { matchingParts } from './reuse'
+import { recognize, useRecognition } from './recognition'
 import { engrave } from './score'
 import { Sheet, Pdf } from './Sheet'
 import { ImportProgress } from './ImportProgress'
@@ -49,12 +50,14 @@ function App() {
   const [songs, setSongs] = useState([demo])
   const [current, choose] = useState('demo')
   const [modal, show] = useState(openImport ? 'import' : null)
-  const [pending, reading] = useState(null)
+  const [scanJob, setScanJob] = useState(null)
+  const pending = scanJob?.id
   const [message, alert] = useState('')
   const [libraryError, setLibraryError] = useState('')
   const [loadingLibrary, setLoadingLibrary] = useState(true)
   const midi = useMidi()
   const song = songs.find((s) => s.id === current) || demo
+  const canRead = useRecognition(song.pdf && song.id)
   useEffect(() => {
     loadLibrary()
       .then(({ songs: items, warning }) => {
@@ -79,7 +82,7 @@ function App() {
     show(null)
   }
   async function remove(item) {
-    await deleteSong(item.id)
+    await deleteSong(item)
     setSongs((before) => before.filter((s) => s.id !== item.id))
     if (current === item.id) open(demo)
     savePreference('tempo:' + item.id, null)
@@ -88,35 +91,45 @@ function App() {
   function display(item) {
     setSongs((before) => before.map((s) => (s.id === item.id ? item : s)))
   }
+  async function edit(item, details) {
+    display(await updateSong(item, details))
+  }
   async function saveParts(item, parts) {
     display(await updateSong(item, { parts, error: null, xml: parts[0] }))
   }
   async function scan(item) {
     show(null)
-    reading(item.id)
+    alert('')
+    const controller = new AbortController()
+    const offline = () =>
+      controller.abort(
+        new Error('Connection lost. Your saved score is unchanged.'),
+      )
+    window.addEventListener('offline', offline, { signal: controller.signal })
+    setScanJob({ id: item.id, cancel: () => controller.abort() })
     try {
-      const response = await fetch('/api/read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/pdf' },
-        body: item.pdf,
-      })
-      if (!response.ok) throw new Error((await response.text()).slice(0, 160))
-      const parts = await response.json()
-      if (!Array.isArray(parts) || !parts[0])
-        throw new Error('Reading notes failed.')
+      const parts = await recognize(item.pdf, controller.signal)
+      controller.signal.throwIfAborted()
+      window.removeEventListener('offline', offline)
+      setScanJob({ id: item.id })
       await saveParts(item, parts)
     } catch (error) {
-      if (error instanceof LibraryError) return alert(error.message)
-      // A network failure is transient. Never write the old PDF over an edit.
-      display({
-        ...item,
-        error:
-          error instanceof TypeError
-            ? 'Could not reach the recognition server. Your PDF is still saved. Try again later or attach MusicXML.'
-            : error.message || 'Reading notes failed.',
-      })
+      if (controller.signal.aborted) {
+        const reason = controller.signal.reason
+        if (reason.name !== 'AbortError') alert(reason.message)
+      } else if (error instanceof TypeError) {
+        alert(
+          'Could not reach the recognition server. Your saved score is unchanged.',
+        )
+      } else {
+        alert(
+          error.message ||
+            'Reading notes failed. Your saved score is unchanged.',
+        )
+      }
     } finally {
-      reading(null)
+      controller.abort()
+      setScanJob(null)
     }
   }
   async function save(file, title, composer) {
@@ -198,11 +211,12 @@ function App() {
         </button>
       )}
       <Practice
-        key={song.id}
+        key={song.id + '-' + (song.revision ?? 0)}
         song={song}
         pending={pending}
         midi={midi}
-        requestScan={() => show('recognize')}
+        requestScan={canRead ? () => show('recognize') : null}
+        cancelScan={pending === song.id ? scanJob.cancel : null}
         attach={attach}
         remember={remember}
         modal={modal}
@@ -215,6 +229,7 @@ function App() {
           current={current}
           open={open}
           remove={remove}
+          edit={edit}
           add={() => show('import')}
           close={() => show(null)}
         />
@@ -225,13 +240,21 @@ function App() {
       {modal === 'recognize' && (
         <Modal title="Read notes from PDF?" close={() => show(null)}>
           <p className="scanInfo">
-            Keyleaf will send this PDF to <strong>{location.host}</strong> for
-            recognition. This can take a few minutes. To keep the PDF on this
-            device, cancel and choose <strong>Attach MusicXML</strong>.
+            Keyleaf will send the PDF for <strong>{song.title}</strong> to{' '}
+            <strong>{location.host}</strong> for recognition. This can take a
+            few minutes.{' '}
+            {song.xml &&
+              'New notes will replace your current notes only after a successful read. '}
+            To keep the PDF on this device, cancel and choose{' '}
+            <strong>Attach MusicXML</strong>.
           </p>
-          <div className="scanActions">
+          <div className="dialogActions">
             <button onClick={() => show(null)}>Cancel</button>
-            <button className="primary" onClick={() => scan(song)}>
+            <button
+              className="primary"
+              disabled={!canRead}
+              onClick={() => scan(song)}
+            >
               Send PDF
             </button>
           </div>
@@ -245,6 +268,7 @@ function Practice({
   song,
   pending,
   requestScan,
+  cancelScan,
   midi,
   attach,
   modal,
@@ -346,7 +370,12 @@ function Practice({
           importing ? 'work importing' : showPDF ? 'work original' : 'work'
         }
       >
-        {importing && <ImportProgress onPreview={() => setPreview(true)} />}
+        {importing && (
+          <ImportProgress
+            onPreview={() => setPreview(true)}
+            onCancel={cancelScan}
+          />
+        )}
         {p.selection ? (
           <div className="loopBar">
             <strong role="status">
@@ -393,11 +422,12 @@ function Practice({
                 <span className="reading">
                   <LoaderCircle className="spin" />
                   Reading notes…
+                  {cancelScan && <button onClick={cancelScan}>Cancel</button>}
                 </span>
               ) : (
                 song.pdf && (
                   <>
-                    {score ? (
+                    {score && (
                       <button
                         className="textButton"
                         onClick={() => {
@@ -408,7 +438,8 @@ function Practice({
                         {pdf ? <Music2 /> : <FileText />}
                         {pdf ? 'Follow notes' : 'Original PDF'}
                       </button>
-                    ) : (
+                    )}
+                    {showPDF && requestScan && (
                       <button
                         className="textButton"
                         disabled={!!pending}

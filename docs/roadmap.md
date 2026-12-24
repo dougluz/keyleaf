@@ -51,10 +51,10 @@ The first integration PR covers [M1](#m1), [M2](#m2) and [M3](#m3) together. For
 
 **Manage scores and choose when to recognize a PDF**
 
-- [ ] List, reopen, rename, edit composer and confirm removal of a piece offline. Restore the chosen piece and its tempo after restart.
-- [ ] Distinguish PDF-only and playable pieces. Keep original viewing and local MusicXML attachment available offline.
-- [ ] Offer **Read notes** only as an explicit action when recognition is configured. Explain where the PDF goes before sending it. Keep the original and last good result on cancellation, failed recognition or lost connection.
-- [ ] Save successful results locally so the next practice session works offline. A disabled service never blocks library use.
+- [x] List, reopen, rename, edit composer and confirm removal of a piece offline. Restore the chosen piece and its tempo after restart.
+- [x] Distinguish PDF-only and playable pieces. Keep original viewing and local MusicXML attachment available offline.
+- [x] Offer **Read notes** only as an explicit action when recognition is configured. Explain where the PDF goes before sending it. Keep the original and last good result on cancellation, failed recognition or lost connection.
+- [x] Save successful results locally so the next practice session works offline. A disabled service never blocks library use.
 
 ### M5
 

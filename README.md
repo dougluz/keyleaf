@@ -42,8 +42,10 @@ npm run setup:omr
 
 On other systems, install [Audiveris](https://github.com/Audiveris/audiveris/releases/tag/5.11.0) separately. Before starting Keyleaf, set `AUDIVERIS_BIN` to its executable and `TESSDATA_PREFIX` to the directory containing the full [English OCR data](https://github.com/tesseract-ocr/tessdata/blob/main/eng.traineddata).
 
+Keyleaf checks whether the server can run the Audiveris executable and read `eng.traineddata`. Set `KEYLEAF_OMR=0` to disable recognition even on a configured server. When offline or unavailable, **Read notes** stays hidden and **Attach MusicXML** still works.
+
 1. Open a saved PDF and choose **Read notes**. Check the server address and select **Send PDF** to transmit the PDF for recognition. **Cancel** leaves it on your device.
-2. Keep the tab open during recognition. You can view the original, use the metronome, or practice another piece. If recognition stops, reopen the saved PDF and choose **Read notes**.
+2. Keep the tab open during recognition. You can view the original, use the metronome, or practice another piece. Canceling after sending stops waiting for the result. If you cancel, lose the connection or receive unreadable notes, the PDF and previous notes stay intact. To try again, open **Original PDF** and choose **Read notes**.
 3. Compare **Original PDF** with **Follow notes**. Clear, printed scores work best. Note pitches, rhythms, slurs, and tempo markings can be misread. To correct a transcription, switch to the original and select **Attach MusicXML**.
 
 Scores with multiple recognized movements have a part selector.
@@ -52,7 +54,9 @@ Scores with multiple recognized movements have a part selector.
 
 Keyleaf stores the library in IndexedDB for the current browser profile and site address. **Keep a separate backup.** Clearing site data can remove the library even if your browser granted persistent storage. Switching browsers, hosts, or ports opens a different library.
 
-In **My library**, use the download button next to a score to save its original file. PDFs with attached corrections have separate downloads for the PDF and the attachment. Older imports that only kept decoded notes offer a MusicXML copy. Keyleaf cannot recover the original compressed file from that copy.
+**My library** ([desktop](docs/images/library.png) · [phone](docs/images/library-mobile.png)) marks each import as **PDF only** or **Playable**. Select a piece to reopen it. Use the pencil to change its title or composer and the trash can to request deletion. Confirm with **Delete?** or choose **Cancel**. Keyleaf remembers the last piece you opened and the tempo you set for each piece.
+
+Use the download button next to a score to save its original file. PDFs with attached corrections have separate downloads for the PDF and the attachment. Older imports that only kept decoded notes offer a MusicXML copy. Keyleaf cannot recover the original compressed file from that copy.
 
 The Express server processes one PDF at a time, up to 50 MB and 15 minutes per attempt. It removes temporary files after conversion. Importing an identical PDF can reuse a saved automatic transcription offline. Keyleaf checks the file size and SHA-256 digest first. Manually attached corrections stay with their own library entry.
 

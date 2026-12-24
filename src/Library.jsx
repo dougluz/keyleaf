@@ -3,6 +3,7 @@ import { downloadScore, scoreFiles } from './libraryStore'
 import { OfflineStatus } from './OfflineStatus'
 import {
   Download,
+  Pencil,
   Music2,
   FileMusic,
   Upload,
@@ -65,16 +66,81 @@ export function Modal({ title, close, children }) {
     </dialog>
   )
 }
+function ScoreFields({ title, name, composer, author }) {
+  return (
+    <>
+      <label>
+        Title
+        <input
+          value={title}
+          onChange={(e) => name(e.target.value)}
+          required
+          maxLength="150"
+        />
+      </label>
+      <label>
+        Composer (optional)
+        <input
+          value={composer}
+          onChange={(e) => author(e.target.value)}
+          maxLength="120"
+        />
+      </label>
+    </>
+  )
+}
+
+function EditScore({ song, edit, close }) {
+  const [title, name] = useState(song.title)
+  const [composer, author] = useState(song.composer || '')
+  const [error, fail] = useState('')
+  const [busy, start] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    start(true)
+    try {
+      await edit(song, { title: title.trim(), composer: composer.trim() })
+      close()
+    } catch (error) {
+      fail(error.message)
+      start(false)
+    }
+  }
+  return (
+    <Modal title="Edit score" close={close}>
+      <form onSubmit={submit}>
+        <ScoreFields
+          title={title}
+          name={name}
+          composer={composer}
+          author={author}
+        />
+        {error && <p role="alert">{error}</p>}
+        <div className="dialogActions">
+          <button type="button" onClick={close}>
+            Cancel
+          </button>
+          <button className="primary" disabled={busy || !title.trim()}>
+            Save changes
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export function Library({
   songs,
   current,
   open,
   close,
   remove,
+  edit,
   add,
   pending,
   warning,
 }) {
+  const [editing, setEditing] = useState()
   const [confirm, ask] = useState()
   const [error, fail] = useState('')
   async function deleteItem(song) {
@@ -87,6 +153,10 @@ export function Library({
     }
     ask(null)
   }
+  if (editing)
+    return (
+      <EditScore song={editing} edit={edit} close={() => setEditing(null)} />
+    )
   return (
     <Modal title="My library" close={close}>
       {warning && <p role="alert">{warning}</p>}
@@ -106,8 +176,12 @@ export function Library({
               <span>
                 <strong>{song.title}</strong>
                 <small>
-                  {song.composer || (song.pdf ? 'PDF' : 'MusicXML')}
-                  {song.id === 'demo' ? ' · Opening study' : ''}
+                  {song.composer && song.composer + ' · '}
+                  {song.id === 'demo'
+                    ? 'Opening study'
+                    : song.xml || song.parts?.length
+                      ? 'Playable'
+                      : 'PDF only'}
                 </small>
                 {!song.pdf && !song.xmlFile && song.id !== 'demo' && (
                   <small>
@@ -118,16 +192,37 @@ export function Library({
               </span>
               {current === song.id && <Check className="activeSong" />}
             </button>
-            {song.id !== 'demo' && <Downloads song={song} />}
             {song.id !== 'demo' && (
-              <button
-                disabled={pending === song.id}
-                className="delete"
-                aria-label={'Delete ' + song.title}
-                onClick={() => deleteItem(song)}
-              >
-                {confirm === song.id ? 'Delete?' : <Trash2 />}
-              </button>
+              <div className="songActions">
+                {confirm === song.id ? (
+                  <button onClick={() => ask(null)}>Cancel</button>
+                ) : (
+                  <>
+                    <Downloads song={song} />
+                    <button
+                      disabled={pending === song.id || song.checking}
+                      aria-label={'Edit ' + song.title}
+                      title="Edit score"
+                      onClick={() => {
+                        fail('')
+                        ask(null)
+                        setEditing(song)
+                      }}
+                    >
+                      <Pencil />
+                    </button>
+                  </>
+                )}
+                <button
+                  disabled={pending === song.id || song.checking}
+                  className="delete"
+                  aria-label={'Delete ' + song.title}
+                  title="Delete score"
+                  onClick={() => deleteItem(song)}
+                >
+                  {confirm === song.id ? 'Delete?' : <Trash2 />}
+                </button>
+              </div>
             )}
           </div>
         ))}
@@ -197,29 +292,18 @@ export function Import({ close, save }) {
         </label>
         {file && (
           <>
-            <label>
-              Title
-              <input
-                value={title}
-                onChange={(e) => name(e.target.value)}
-                required
-                maxLength="150"
-              />
-            </label>
-            <label>
-              Composer (optional)
-              <input
-                value={composer}
-                onChange={(e) => author(e.target.value)}
-                maxLength="120"
-              />
-            </label>
+            <ScoreFields
+              title={title}
+              name={name}
+              composer={composer}
+              author={author}
+            />
           </>
         )}
         <p>
           Scores stay in this browser on this device. MusicXML plays offline. To
-          play a PDF, attach MusicXML or choose <strong>Read notes</strong> and
-          confirm sending the PDF to the recognition server.
+          play a PDF, attach MusicXML from your device. Online recognition
+          requires your approval before sending a PDF.
         </p>
         {error && <p role="alert">{error}</p>}
         <button

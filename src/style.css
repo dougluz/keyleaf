@@ -654,6 +654,9 @@ dialog {
   color: inherit;
   box-shadow: 0 30px 100px #0b1c1955;
 }
+dialog:has(.songs) {
+  width: min(536px, 94vw);
+}
 dialog::backdrop {
   background: #162f255c;
   backdrop-filter: blur(4px);
@@ -718,7 +721,7 @@ form p {
 .scanInfo {
   overflow-wrap: anywhere;
 }
-.scanActions {
+.dialogActions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -740,19 +743,32 @@ small {
   font-size: 12px;
   gap: 4px;
 }
-.songFiles svg,
-.delete svg {
+.songActions {
+  display: flex;
+  align-items: center;
+}
+.songActions svg {
   width: 17px;
 }
 @media (max-width: 450px) {
   .interior {
     padding: 18px;
   }
-  .song .badge {
-    display: none;
+  .row {
+    flex-wrap: wrap;
   }
   .song {
+    flex-basis: 100%;
     gap: 4px;
+  }
+  .songActions {
+    margin-left: auto;
+  }
+  .songFiles {
+    display: flex;
+  }
+  .song .badge {
+    display: none;
   }
 }
 .delete,

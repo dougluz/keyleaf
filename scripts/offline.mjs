@@ -145,6 +145,10 @@ try {
   await page.waitForFunction(
     () => document.querySelector('.pdf canvas')?.width > 400,
   )
+  await button('Attach MusicXML').waitFor()
+  assert.equal(await button('Read notes').count(), 0)
+  await button('My library').click()
+  await page.locator('.song').filter({ hasText: 'PDF only' }).click()
   const mxl = Buffer.from(zipSync({ 'score.musicxml': Buffer.from(demo.xml) }))
   await page.locator('.scoreTop input[type=file]').setInputFiles({
     name: 'Correction.mxl',
@@ -152,22 +156,60 @@ try {
     buffer: mxl,
   })
   await button('Original PDF').waitFor()
+  const tempo = page.getByLabel('Tempo in BPM')
+  await tempo.fill('103')
+  await tempo.press('Enter')
+  await button('My library').click()
+  await button('Edit Paper').click()
+  const title = page.getByLabel('Title', { exact: true })
+  await title.fill('   ')
+  assert.ok(await button('Save changes').isDisabled())
+  await title.fill('  Evening study  ')
+  await page.getByLabel('Composer (optional)').fill('  Beethoven  ')
+  await button('Save changes').click()
+  await page.locator('.song').filter({ hasText: demo.title }).click()
+  await button('My library').click()
+  await page
+    .locator('.song')
+    .filter({ hasText: 'Beethoven · Playable' })
+    .click()
+  await page.locator('.playhead').waitFor()
   await context.close()
   await launch(true)
   await page.goto(origin + '/practice/')
-  await page.getByRole('heading', { name: 'Paper', exact: true }).waitFor()
+  await page
+    .getByRole('heading', { name: 'Evening study', exact: true })
+    .waitFor()
   await page.locator('.playhead').waitFor()
   await button('My library').click()
+  assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '103')
+  await page
+    .locator('.song')
+    .filter({ hasText: 'Beethoven · Playable' })
+    .waitFor()
   for (const [label, name, bytes] of [
     ['PDF', 'Paper.pdf', pdf],
     ['attachment', 'Correction.mxl', mxl],
   ]) {
     const pending = page.waitForEvent('download')
-    await button('Download ' + label + ' for Paper').click()
+    await button('Download ' + label + ' for Evening study').click()
     const download = await pending
     assert.equal(download.suggestedFilename(), name)
     assert.deepEqual(await readFile(await download.path()), bytes)
   }
+  await button('Delete Evening study').click()
+  await button('Cancel').click()
+  await page.locator('.song').filter({ hasText: 'Evening study' }).click()
+  await button('Original PDF').click()
+  await page.locator('.pdf canvas').waitFor()
+  await button('Attach MusicXML').waitFor()
+  await button('My library').click()
+  await button('Delete Evening study').click()
+  await button('Delete Evening study').click()
+  await page.getByRole('heading', { name: demo.title }).waitFor()
+  await page.reload()
+  await button('My library').click()
+  assert.equal(await page.locator('.song').count(), 1)
   await button('Close').click()
   await page.goto(origin + manifest.shortcuts[0].url)
   await importFile({
@@ -194,7 +236,7 @@ try {
     )
   }
   console.log(
-    'Passed interrupted setup, cache repair, manifest, offline restart, PDF and MXL attachment downloads, XML and piano playback.',
+    'Passed interrupted setup, cache repair, manifest, offline edits, tempo after restart, confirmed removal, PDF and MXL attachment downloads, XML and piano playback.',
   )
 
   // Use a second real build. A partial deployment returning 200 with the
@@ -242,9 +284,37 @@ try {
     [],
     'No uploads during imports, restarts or reconnection',
   )
+  // A confirmed online result must survive a cold start without a server.
+  await page.route('**/api/recognition', (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  )
+  await page.route('**/api/read', (route) =>
+    route.fulfill({ json: [demo.xml, demo.xml] }),
+  )
+  await button('Import score').click()
+  await importFile({
+    name: 'Book.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdf,
+  })
+  await button('Read notes').click()
+  assert.deepEqual(uploads, [])
+  await button('Send PDF').click()
+  await page.locator('.playhead').waitFor()
+  await context.close()
+  await stop()
+  await launch(true)
+  await page.goto(origin + '/practice/')
+  await page.getByRole('heading', { name: 'Book', exact: true }).waitFor()
+  await page.locator('.playhead').waitFor()
+  assert.equal(await page.locator('.status option').count(), 2)
+  await button('Original PDF').click()
+  await page.locator('.pdf canvas').waitFor()
+  assert.equal(await button('Read notes').count(), 0)
+  assert.deepEqual(uploads, [origin + '/api/read'])
   assert.deepEqual(errors, [])
   console.log(
-    'Passed failed update, retry, deferred activation, cache cleanup and library preservation.',
+    'Passed failed update, retry, deferred activation, cache cleanup, library preservation and offline restart with saved recognition.',
   )
 } finally {
   await context?.close()

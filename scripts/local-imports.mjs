@@ -14,9 +14,16 @@ export async function checkLocalImports(page) {
   const requests = []
   context.on('request', (request) => {
     const url = new URL(request.url())
+    if (request.method() === 'GET' && url.pathname === '/api/recognition') {
+      assert.equal(url.search, '')
+      return
+    }
     if (request.method() !== 'GET' || url.pathname.startsWith('/api/'))
       requests.push([request.method(), url.pathname])
   })
+  await page.route('**/api/recognition', (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  )
   await page.route('**/api/read', (route) =>
     route.fulfill({ json: [demo.xml, demo.xml] }),
   )

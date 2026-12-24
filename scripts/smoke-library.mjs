@@ -22,6 +22,10 @@ try {
   const context = await browser.newContext()
   context.setDefaultTimeout(8000)
   const page = await context.newPage()
+  let enabled = false
+  await page.route('**/api/recognition', (route) =>
+    route.fulfill({ json: { enabled } }),
+  )
   page.on('pageerror', (error) => errors.push(error.message))
   const button = (name) => page.getByRole('button', { name, exact: true })
   const heading = (name) =>
@@ -227,6 +231,8 @@ try {
   await button('Save to library').click()
   await heading('Printed')
   await page.locator('.pdf canvas').waitFor()
+  await button('Attach MusicXML').waitFor()
+  assert.equal(await button('Read notes').count(), 0)
   await page.reload()
   await heading('Printed')
   await button('My library').click()
@@ -262,9 +268,46 @@ try {
     .filter({ hasText: /Could not save/ })
     .waitFor()
   await page.evaluate(() => delete sessionStorage.blocked)
+  enabled = true
   await page.reload()
   await heading('Printed')
   assert.deepEqual(await records(), saved)
+
+  // Retry on a playable PDF. Cancel in flight, lose connectivity, reject
+  // a failed job and a partially corrupt book without changing any movement.
+  await button('My library').click()
+  await page.locator('.song').filter({ hasText: 'Book' }).click()
+  await button('Original PDF').click()
+  for (const failure of ['cancel', 'offline', 'error', 'invalid']) {
+    const pending = Promise.withResolvers()
+    await page.route('**/api/read', pending.resolve, { times: 1 })
+    await button('Read notes').click()
+    await button('Send PDF').click()
+    const route = await pending.promise
+    if (failure === 'cancel') {
+      await page.locator('.importProgress').getByText('Cancel').click()
+      await route.fulfill({ json: [corrected] })
+    } else if (failure === 'offline') {
+      await context.setOffline(true)
+      await page.getByText(/Connection lost/).click()
+      await route.abort()
+      await context.setOffline(false)
+    } else if (failure === 'error') {
+      await route.fulfill({ status: 422, body: 'Recognition failed' })
+      await page.getByText(/Recognition failed/).click()
+    } else {
+      await route.fulfill({ json: [corrected, '<score-partwise/>'] })
+      await page.getByText(/unreadable notes/).click()
+    }
+    await button('Follow notes').waitFor()
+    assert.deepEqual(await records(), saved)
+  }
+  await button('Follow notes').click()
+  await page.locator('.playhead').waitFor()
+  assert.equal(await page.locator('.status option').count(), 2)
+  await button('My library').click()
+  await download('Download PDF for Book', 'Book.pdf', pdf)
+  await page.locator('.song').filter({ hasText: 'Printed' }).click()
 
   // Complete recognition after a second tab has corrected or removed the PDF.
   await page.unroute('**/api/read')
@@ -299,10 +342,29 @@ try {
       .click()
     assert.deepEqual(await records(), latest)
   }
+  // Stale metadata edits and deletion must respect another tab's rename.
+  const otherButton = (name) => other.getByRole('button', { name, exact: true })
+  await otherButton('My library').click()
+  await otherButton('Edit Book').click()
+  await other.getByLabel('Title', { exact: true }).fill('New book')
+  await otherButton('Save changes').click()
+  await otherButton('Edit New book').waitFor()
+  await button('My library').click()
+  await button('Edit Book').click()
+  await page.getByLabel('Title', { exact: true }).fill('Stale')
+  await button('Save changes').click()
+  await page.getByText(/changed or was removed/).waitFor()
+  await button('Cancel').click()
+  await button('Delete Book').click()
+  await button('Delete Book').click()
+  await page.getByText(/changed or was removed/).waitFor()
+  await page.reload()
+  await button('My library').click()
+  await download('Download PDF for New book', 'Book.pdf', pdf)
   await other.close()
   assert.deepEqual(errors, [])
   console.log(
-    'Passed legacy migration, downloads, preferences, quota, blocked storage and cross-tab recognition conflicts.',
+    'Passed legacy migration, downloads, preferences, quota, blocked storage, failed and canceled recognition, and cross-tab conflicts.',
   )
 } finally {
   await browser.close()
