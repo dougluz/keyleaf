@@ -707,12 +707,22 @@ h2 {
 }
 small,
 .hint,
+.scanInfo,
 form p {
   display: block;
   font-weight: 400;
   font-size: 14px;
   color: #67746a;
   line-height: 1.5;
+}
+.scanInfo {
+  overflow-wrap: anywhere;
+}
+.scanActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
 }
 small {
   margin-top: 3px;
@@ -721,18 +731,61 @@ small {
   color: var(--green);
   margin-left: auto;
 }
+.songFiles {
+  display: grid;
+  color: var(--green);
+}
+.songFiles button {
+  justify-content: start;
+  font-size: 12px;
+  gap: 4px;
+}
+.songFiles svg,
 .delete svg {
   width: 17px;
+}
+@media (max-width: 450px) {
+  .interior {
+    padding: 18px;
+  }
+  .song .badge {
+    display: none;
+  }
+  .song {
+    gap: 4px;
+  }
 }
 .delete,
 [role='alert'],
 .alert {
   color: #99371b;
 }
+.alert {
+  white-space: normal;
+}
 .hint {
   text-align: center;
   margin-top: 14px;
   font-size: 13px;
+}
+.offlineStatus {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--green);
+  min-height: 34px;
+}
+.offlineStatus svg.lucide {
+  width: 15px;
+  height: 15px;
+}
+.offlineStatus button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 form {
   display: grid;
@@ -1043,6 +1096,12 @@ form input:not([type='file']) {
   .nav .primary svg {
     display: none;
   }
+  .nav .primary {
+    padding-inline: 8px;
+  }
+  .nav .library {
+    padding-inline: 5px;
+  }
   .nav {
     gap: 4px;
   }
@@ -1271,6 +1330,15 @@ form input:not([type='file']) {
   }
 }
 @media (max-width: 380px) {
+  .modalHead {
+    margin-bottom: 12px;
+  }
+  .modalHead h2 {
+    font-size: 26px;
+  }
+  .drop {
+    padding-block: 16px;
+  }
   .practiceTools {
     gap: 4px;
     font-size: 12px;

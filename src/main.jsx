@@ -1,6 +1,15 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { set, del, values } from 'idb-keyval'
+import {
+  deleteSong,
+  LibraryError,
+  loadLibrary,
+  preference,
+  requestPersistence,
+  savePreference,
+  addSong,
+  updateSong,
+} from './libraryStore'
 import {
   LibraryBig,
   Upload,
@@ -26,7 +35,7 @@ import { Piano } from './Piano'
 import { Controls } from './Controls'
 import { Midi, useMidi } from './Midi'
 import { PracticeTools, PracticePrompt } from './PracticeTools'
-import { Import, Library } from './Library'
+import { Import, Library, Modal } from './Library'
 import { usePlayer } from './usePlayer'
 
 async function readXML(file) {
@@ -42,43 +51,50 @@ function App() {
   const [modal, show] = useState(openImport ? 'import' : null)
   const [pending, reading] = useState(null)
   const [message, alert] = useState('')
+  const [libraryError, setLibraryError] = useState('')
+  const [loadingLibrary, setLoadingLibrary] = useState(true)
   const midi = useMidi()
   const song = songs.find((s) => s.id === current) || demo
   useEffect(() => {
-    values()
-      .then((items) => {
+    loadLibrary()
+      .then(({ songs: items, warning }) => {
         setSongs([...items.sort((a, b) => b.date - a.date), demo])
-        const last = localStorage.lastSong
+        const last = preference('lastSong')
         if (items.some((s) => s.id === last)) choose(last)
+        setLibraryError(warning)
       })
-      .catch(() =>
-        alert('Your saved library could not be opened. Check browser storage.'),
-      )
+      .catch((error) => {
+        setLibraryError(error.message)
+        alert(error.message)
+      })
+      .finally(() => setLoadingLibrary(false))
   }, [])
+  function remember(key, value) {
+    if (!savePreference(key, value))
+      alert('Practice settings are temporary. Check browser storage.')
+  }
   function open(item) {
     choose(item.id)
-    localStorage.lastSong = item.id
+    remember('lastSong', item.id)
     show(null)
   }
   async function remove(item) {
-    await del(item.id)
+    await deleteSong(item.id)
     setSongs((before) => before.filter((s) => s.id !== item.id))
     if (current === item.id) open(demo)
-    localStorage.removeItem('tempo:' + item.id)
-    localStorage.removeItem('printed:' + item.id)
+    savePreference('tempo:' + item.id, null)
+    savePreference('printed:' + item.id, null)
   }
-  async function replace(song) {
-    await set(song.id, song)
-    setSongs((before) => before.map((s) => (s.id === song.id ? song : s)))
+  function display(item) {
+    setSongs((before) => before.map((s) => (s.id === item.id ? item : s)))
   }
-  async function scan(item, { reuse = false } = {}) {
+  async function saveParts(item, parts) {
+    display(await updateSong(item, { parts, error: null, xml: parts[0] }))
+  }
+  async function scan(item) {
+    show(null)
     reading(item.id)
     try {
-      const cached = reuse && (await matchingParts(item, songs))
-      if (cached) {
-        await replace({ ...item, parts: cached, error: null, xml: cached[0] })
-        return
-      }
       const response = await fetch('/api/read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/pdf' },
@@ -86,37 +102,64 @@ function App() {
       })
       if (!response.ok) throw new Error((await response.text()).slice(0, 160))
       const parts = await response.json()
-      await replace({ ...item, parts, error: null, xml: parts[0] })
+      if (!Array.isArray(parts) || !parts[0])
+        throw new Error('Reading notes failed.')
+      await saveParts(item, parts)
     } catch (error) {
-      await replace({
+      if (error instanceof LibraryError) return alert(error.message)
+      // A network failure is transient. Never write the old PDF over an edit.
+      display({
         ...item,
-        error: error.message || 'Reading notes failed.',
+        error:
+          error instanceof TypeError
+            ? 'Could not reach the recognition server. Your PDF is still saved. Try again later or attach MusicXML.'
+            : error.message || 'Reading notes failed.',
       })
     } finally {
       reading(null)
     }
   }
   async function save(file, title, composer) {
+    requestPersistence()
     const item = { title, composer, id: crypto.randomUUID(), date: Date.now() }
     if (/\.pdf$/i.test(file.name)) item.pdf = file
     else {
+      item.xmlFile = file
       item.xml = await readXML(file)
       await engrave(item.xml).catch(() => {
         throw new Error('This score has no readable notes.')
       })
     }
-    await set(item.id, item)
-    setSongs((items) => [item, ...items])
-    open(item)
-    if (item.pdf && !pending) scan(item, { reuse: true })
+    const saved = await addSong(item)
+    // Open the original before hashing potentially large local matches.
+    const first = saved.pdf ? { ...saved, checking: true } : saved
+    setSongs((items) => [first, ...items])
+    open(saved)
+    if (!saved.pdf) return
+    try {
+      const parts = await matchingParts(saved, songs)
+      if (parts) await saveParts(saved, parts)
+      else display(saved)
+    } catch (error) {
+      display(saved)
+      alert(error.message)
+    }
   }
   async function attach(file) {
     if (!file) return
     try {
       const xml = await readXML(file)
       await engrave(xml)
-      await replace({ ...song, parts: null, xml, error: null })
-    } catch {
+      display(
+        await updateSong(song, {
+          parts: null,
+          xmlFile: file,
+          xml,
+          error: null,
+        }),
+      )
+    } catch (error) {
+      if (error instanceof LibraryError) return alert(error.message)
       alert('Could not open that MusicXML score. Check the file and try again.')
     }
   }
@@ -132,7 +175,11 @@ function App() {
           <button
             aria-label="My library"
             className="library"
-            onClick={() => show('library')}
+            disabled={loadingLibrary}
+            onClick={() => {
+              requestPersistence()
+              show('library')
+            }}
           >
             <LibraryBig />
             My library
@@ -141,7 +188,7 @@ function App() {
           <Midi midi={midi} />
           <button className="primary" onClick={() => show('import')}>
             <Upload />
-            Import PDF
+            Import score
           </button>
         </div>
       </header>
@@ -155,13 +202,15 @@ function App() {
         song={song}
         pending={pending}
         midi={midi}
-        scan={scan}
+        requestScan={() => show('recognize')}
         attach={attach}
+        remember={remember}
         modal={modal}
       />
       {modal === 'library' && (
         <Library
           songs={songs}
+          warning={libraryError}
           pending={pending}
           current={current}
           open={open}
@@ -170,18 +219,45 @@ function App() {
           close={() => show(null)}
         />
       )}
-      {modal === 'import' && <Import save={save} close={() => show(null)} />}
+      {modal === 'import' && !loadingLibrary && (
+        <Import save={save} close={() => show(null)} />
+      )}
+      {modal === 'recognize' && (
+        <Modal title="Read notes from PDF?" close={() => show(null)}>
+          <p className="scanInfo">
+            Keyleaf will send this PDF to <strong>{location.host}</strong> for
+            recognition. This can take a few minutes. To keep the PDF on this
+            device, cancel and choose <strong>Attach MusicXML</strong>.
+          </p>
+          <div className="scanActions">
+            <button onClick={() => show(null)}>Cancel</button>
+            <button className="primary" onClick={() => scan(song)}>
+              Send PDF
+            </button>
+          </div>
+        </Modal>
+      )}
     </main>
   )
 }
 
-function Practice({ song, pending, scan, midi, attach, modal }) {
+function Practice({
+  song,
+  pending,
+  requestScan,
+  midi,
+  attach,
+  modal,
+  remember,
+}) {
   const [part, choose] = useState(0)
   const xml = song.parts?.[part] || song.xml
   const [score, setScore] = useState(null)
   const [error, fail] = useState('')
   const [pdf, viewPDF] = useState(!xml)
-  const [keyboard, showKeys] = useState(localStorage.keyboard !== 'false')
+  const [keyboard, showKeys] = useState(
+    () => preference('keyboard') !== 'false',
+  )
   const [zoom, scale] = useState(1)
   const [full, fullscreen] = useState(false)
   const input = useRef()
@@ -189,12 +265,12 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
   const printed = 'printed:' + song.id
   const p = usePlayer(
     score,
-    +localStorage[saved] || +localStorage[printed] || 80,
+    +preference(saved) || +preference(printed) || 80,
     midi,
   )
-  const [manual, markManual] = useState(!!localStorage[saved])
+  const [manual, markManual] = useState(!!preference(saved))
   const [preview, setPreview] = useState(false)
-  const loading = pending === song.id || !!(pdf && xml && !score && !error)
+  const loading = pending === song.id || !!(xml && !score && !error)
   useEffect(() => {
     if (!loading) setPreview(false)
   }, [loading])
@@ -209,8 +285,8 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
         if (stale) return
         p.seek(0)
         p.setTempo(
-          +localStorage[saved] ||
-            (!data.explicitTempo && +localStorage[printed]) ||
+          +preference(saved) ||
+            (!data.explicitTempo && +preference(printed)) ||
             data.tempo,
         )
         setScore(data)
@@ -300,7 +376,7 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
               {score &&
                 !p.waiting &&
                 !score.explicitTempo &&
-                !localStorage[printed] &&
+                !preference(printed) &&
                 !manual && (
                   <button
                     className="setTempo"
@@ -311,7 +387,9 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
                     Tempo unknown · Set BPM
                   </button>
                 )}
-              {loading ? (
+              {song.checking ? (
+                <span className="reading">Checking local copies…</span>
+              ) : loading ? (
                 <span className="reading">
                   <LoaderCircle className="spin" />
                   Reading notes…
@@ -334,7 +412,7 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
                       <button
                         className="textButton"
                         disabled={!!pending}
-                        onClick={() => scan(song)}
+                        onClick={requestScan}
                       >
                         Read notes
                       </button>
@@ -365,6 +443,7 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
                         />
                         <button
                           className="textButton"
+                          disabled={pending === song.id}
                           onClick={() => input.current.click()}
                         >
                           Attach MusicXML
@@ -413,9 +492,8 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
             file={song.pdf}
             zoom={zoom}
             onTempo={(tempo) => {
-              localStorage[printed] = tempo
-              if (!localStorage[saved] && !score?.explicitTempo)
-                p.setTempo(tempo)
+              remember(printed, tempo)
+              if (!preference(saved) && !score?.explicitTempo) p.setTempo(tempo)
             }}
           />
         ) : score ? (
@@ -449,11 +527,11 @@ function Practice({ song, pending, scan, midi, attach, modal }) {
         score={score}
         keyboard={keyboard}
         showKeys={(value) => {
-          localStorage.keyboard = String(value)
+          remember('keyboard', String(value))
           showKeys(value)
         }}
         tempoChange={(value) => {
-          localStorage[saved] = value
+          remember(saved, value)
           markManual(true)
         }}
       />

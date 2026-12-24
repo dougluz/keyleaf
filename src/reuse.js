@@ -14,14 +14,15 @@ export async function matchingParts(item, songs) {
       song.pdf?.size === item.pdf.size,
   )
   if (!matches.length || !globalThis.crypto?.subtle) return null
-  try {
-    const key = await digest(item.pdf)
-    for (const song of matches) {
+  const key = await digest(item.pdf).catch(() => null)
+  if (!key) return null
+  for (const song of matches) {
+    try {
       const other = await digest(song.pdf)
       if (key.every((byte, i) => byte === other[i])) return song.parts
+    } catch {
+      // A stale file handle shouldn't hide other local transcriptions.
     }
-  } catch {
-    // A stale file handle shouldn't prevent the normal recognition path.
   }
   return null
 }

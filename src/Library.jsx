@@ -1,5 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react'
+import { downloadScore, scoreFiles } from './libraryStore'
+import { OfflineStatus } from './OfflineStatus'
 import {
+  Download,
   Music2,
   FileMusic,
   Upload,
@@ -8,6 +11,33 @@ import {
   X,
   LoaderCircle,
 } from 'lucide-react'
+
+function Downloads({ song }) {
+  const sources = scoreFiles(song)
+  return (
+    <div className="songFiles">
+      {sources.map((source) => {
+        const name = source.name
+        return (
+          <button
+            key={source.kind}
+            title={'Download ' + name}
+            aria-label={'Download ' + source.kind + ' for ' + song.title}
+            onClick={() => downloadScore(song, source)}
+          >
+            <Download />
+            {sources.length > 1 &&
+              (source.kind === 'PDF'
+                ? 'PDF'
+                : /\.mxl$/i.test(name)
+                  ? 'MXL'
+                  : 'XML')}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 export function Modal({ title, close, children }) {
   const ref = useRef()
@@ -35,10 +65,31 @@ export function Modal({ title, close, children }) {
     </dialog>
   )
 }
-export function Library({ songs, current, open, close, remove, add, pending }) {
+export function Library({
+  songs,
+  current,
+  open,
+  close,
+  remove,
+  add,
+  pending,
+  warning,
+}) {
   const [confirm, ask] = useState()
+  const [error, fail] = useState('')
+  async function deleteItem(song) {
+    fail('')
+    if (confirm !== song.id) return ask(song.id)
+    try {
+      await remove(song)
+    } catch (error) {
+      fail(error.message)
+    }
+    ask(null)
+  }
   return (
     <Modal title="My library" close={close}>
+      {warning && <p role="alert">{warning}</p>}
       <div className="songs">
         {songs.map((song) => (
           <div className="row" key={song.id}>
@@ -58,17 +109,22 @@ export function Library({ songs, current, open, close, remove, add, pending }) {
                   {song.composer || (song.pdf ? 'PDF' : 'MusicXML')}
                   {song.id === 'demo' ? ' · Opening study' : ''}
                 </small>
+                {!song.pdf && !song.xmlFile && song.id !== 'demo' && (
+                  <small>
+                    Only a MusicXML copy is available. The original file wasn’t
+                    saved.
+                  </small>
+                )}
               </span>
               {current === song.id && <Check className="activeSong" />}
             </button>
+            {song.id !== 'demo' && <Downloads song={song} />}
             {song.id !== 'demo' && (
               <button
                 disabled={pending === song.id}
                 className="delete"
                 aria-label={'Delete ' + song.title}
-                onClick={() =>
-                  confirm === song.id ? remove(song) : ask(song.id)
-                }
+                onClick={() => deleteItem(song)}
               >
                 {confirm === song.id ? 'Delete?' : <Trash2 />}
               </button>
@@ -76,13 +132,16 @@ export function Library({ songs, current, open, close, remove, add, pending }) {
           </div>
         ))}
       </div>
+      {error && <p role="alert">{error}</p>}
       <button className="primary wide" onClick={add}>
         <Upload />
         Import sheet music
       </button>
       <p className="hint">
-        Your library is saved in this browser on this device.
+        Your library stays in this browser on this device. Clearing site data
+        can erase it. Keep a copy of your files.
       </p>
+      <OfflineStatus />
     </Modal>
   )
 }
@@ -158,8 +217,9 @@ export function Import({ close, save }) {
           </>
         )}
         <p>
-          Printed PDFs are read locally. Recognition can take a few minutes and
-          may miss notes or tempo markings. You can always view the original.
+          Scores stay in this browser on this device. MusicXML plays offline. To
+          play a PDF, attach MusicXML or choose <strong>Read notes</strong> and
+          confirm sending the PDF to the recognition server.
         </p>
         {error && <p role="alert">{error}</p>}
         <button

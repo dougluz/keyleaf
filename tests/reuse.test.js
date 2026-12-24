@@ -29,10 +29,15 @@ test('never reuse attached corrections, failed imports, or the current item', as
   ]
   assert.equal(await matchingParts(incoming, existing), null)
 })
-test('proceed to recognition if a candidate file is unavailable', async () => {
+test('skip reuse if a candidate file is unavailable', async () => {
   const stale = { ...pdf(1, 'sheet'), parts: ['old'] }
   stale.pdf.arrayBuffer = async () => {
     throw new Error('unavailable')
   }
   assert.equal(await matchingParts(pdf(2, 'sheet'), [stale]), null)
+  const available = { ...pdf(3, 'sheet'), parts: ['available'] }
+  assert.equal(
+    await matchingParts(pdf(2, 'sheet'), [stale, available]),
+    available.parts,
+  )
 })

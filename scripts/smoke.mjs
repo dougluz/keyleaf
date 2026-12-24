@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { demo } from '../src/moonlight.js'
+import { checkLocalImports } from './local-imports.mjs'
 
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
@@ -290,7 +291,7 @@ try {
   )
   await button('Wait for MIDI').click()
   await button('Loop').click()
-  await button('Import PDF').click()
+  await button('Import score').click()
   const pdf = process.env.TEST_PDF
   await page.locator('input[type=file]').setInputFiles(
     pdf || {
@@ -303,6 +304,9 @@ try {
   await button('Save to library').click()
   await page.getByRole('heading', { name: 'Library test' }).waitFor()
   if (pdf) {
+    await page.locator('.pdfNav').waitFor()
+    await button('Read notes').click()
+    await button('Send PDF').click()
     await page
       .getByRole('status')
       .filter({ hasText: 'Reading your score' })
@@ -327,9 +331,10 @@ try {
   await button('Delete Library test').click()
   await button('Delete Library test').click()
   await page.getByRole('heading', { name: demo.title }).waitFor()
+  await checkLocalImports(page)
   assert.deepEqual(errors, [])
   console.log(
-    'Passed landing page, demo playback, practice playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, import, reload and deletion.',
+    'Passed landing page, demo playback, practice playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, local import, recognition consent, offline reuse, reload and deletion.',
   )
 } finally {
   await browser.close()

@@ -9,6 +9,8 @@
       content="Turn your PDF or MusicXML scores into interactive piano practice. Hear the notes, slow down tricky passages and play along with a MIDI keyboard."
     />
     <link rel="icon" href="/leaf.svg" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>Keyleaf — Practice piano with your own sheet music</title>
     <link rel="stylesheet" href="/src/home.css" />
   </head>
@@ -41,8 +43,8 @@
       <section class="intro">
         <h1>Your sheet music,<br /><em>at your own pace.</em></h1>
         <p>
-          Import a PDF or MusicXML file to hear your score, slow down tricky
-          passages, and play along on piano.
+          Read a PDF or play a MusicXML score. Slow down tricky passages and
+          play along on piano.
         </p>
         <div class="actions">
           <a class="start" href="/practice/?import">
@@ -65,6 +67,7 @@
           </a>
           <span id="listen"></span>
         </div>
+        <div id="offline"></div>
       </section>
       <section id="demo" aria-label="Interactive piano demo"></section>
       <section id="how" class="explain">
@@ -73,8 +76,8 @@
           <li>
             <h3>Bring a piece</h3>
             <p>
-              Import a printed PDF or MusicXML file. Keyleaf saves it in your
-              browser’s library so you can return to it tomorrow.
+              Add a PDF or MusicXML score to this browser’s library. You can
+              open it again on this device without an account.
             </p>
           </li>
           <li>
@@ -98,6 +101,15 @@
         <h2>Common questions</h2>
         <div>
           <details>
+            <summary>Can I practice offline?</summary>
+            <p>
+              Wait for “Ready offline” here or in My library. Use your browser’s
+              Install or Add to Home Screen option to open the player directly.
+              You can view PDFs and play MusicXML and saved transcriptions
+              offline. Reading new notes from a PDF needs a recognition server.
+            </p>
+          </details>
+          <details>
             <summary>Do I need a MIDI keyboard?</summary>
             <p>
               You can listen, use the on-screen keys, or play along on an
@@ -106,21 +118,23 @@
             </p>
           </details>
           <details>
-            <summary>Will any PDF work?</summary>
+            <summary>How do I play a PDF?</summary>
             <p>
-              Clear, printed scores up to 50 MB work best. Recognition can miss
-              notes or rhythms. You can always view the original and attach a
-              corrected MusicXML file. If you have MusicXML, import it directly
-              to skip recognition.
+              Open the PDF and choose <strong>Attach MusicXML</strong> to add
+              playable notes offline. Or choose <strong>Read notes</strong> and
+              confirm sending the PDF to the recognition server. Clear, printed
+              scores up to 50 MB work best. Check the result against the
+              original for missed notes or rhythms.
             </p>
           </details>
           <details>
             <summary>Where does my music go?</summary>
             <p>
-              Your library stays in this browser on this device. Keyleaf sends
-              PDFs to its local server for recognition and removes the temporary
-              files afterward. Keep your originals, since clearing browser data
-              also clears the library.
+              Your library lives in this browser on this device. Saving,
+              reopening and reconnecting never upload a score. Only
+              <strong>Send PDF</strong> shares a file with the recognition
+              server. Keep your originals, since clearing browser data also
+              clears the library.
             </p>
           </details>
         </div>

@@ -8,6 +8,7 @@ import { Sheet } from './Sheet'
 import { Piano } from './Piano'
 import { Tempo, Timeline } from './Controls'
 import { usePlayer } from './usePlayer'
+import { OfflineStatus } from './OfflineStatus'
 
 const score = prepareScore(study)
 const demo = document.getElementById('demo')
@@ -19,6 +20,7 @@ function Demo() {
 
   return (
     <>
+      {createPortal(<OfflineStatus />, document.getElementById('offline'))}
       {createPortal(
         <button
           onClick={() => {

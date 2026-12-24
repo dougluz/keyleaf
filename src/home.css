@@ -128,6 +128,10 @@
 #listen:empty {
   width: 155px;
 }
+.intro #offline {
+  margin-top: 4px;
+  min-height: 34px;
+}
 #demo:empty {
   height: 380px;
   visibility: hidden;
@@ -143,7 +147,7 @@
   background: var(--paper);
   position: relative;
   width: var(--width);
-  margin: clamp(38px, 6vh, 74px) auto 0;
+  margin: clamp(6px, 6vh - 32px, 42px) auto 0;
   border-radius: 20px;
   overflow: hidden;
   box-shadow:
@@ -288,7 +292,7 @@
     height: 48px;
   }
   #demo {
-    margin-top: 4.7vh;
+    margin-top: max(6px, 4.7vh - 32px);
   }
   .demoBar {
     padding: 14px 0;
@@ -367,7 +371,7 @@
   }
   #demo {
     border-radius: 14px;
-    margin-top: 45px;
+    margin-top: 13px;
   }
   .demoBar {
     flex-wrap: wrap;

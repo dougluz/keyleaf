@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { demo } from './src/moonlight.js'
+import { offlineBuild } from './scripts/offline-build.mjs'
 
 export default defineConfig({
   build: {
@@ -8,6 +9,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    offlineBuild,
     {
       // Engrave the built-in study once so the home page doesn't download
       // the entire Verovio engine just to play a single known piece.
