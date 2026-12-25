@@ -20,7 +20,7 @@ npm start
 
 Open [localhost:5173](http://localhost:5173/) and select **Play demo** to try the nine-measure opening study of Beethoven’s *Moonlight Sonata*. Drag the score, change the tempo, or play the on-screen keys. The demo leaves your saved piece and tempo alone.
 
-Select **Open app** or bookmark [the practice player](http://localhost:5173/practice/) to return to your library. Choose **Import a score** on the home page or **Import score** in the player. Pick or drop a file, check the title, optionally enter the composer, and select **Save to library**. No account is needed.
+Select **My library** on the home page or in the player, or bookmark [your library](http://localhost:5173/practice/#library). Choose **Import a score** on the home page or **Import score** in the player. Pick or drop a file, check the title, optionally enter the composer, and select **Save to library**. No account is needed.
 
 Saving a score, opening it again and reconnecting never upload your files. Partwise MusicXML (`.musicxml`, `.xml`, or compressed `.mxl`) opens in the player. A PDF opens for reading. For playback, choose **Attach MusicXML** to add notes from your device or use the optional recognition server below.
 
@@ -54,7 +54,9 @@ Scores with multiple recognized movements have a part selector.
 
 Keyleaf stores the library in IndexedDB for the current browser profile and site address. **Keep a separate backup.** Clearing site data can remove the library even if your browser granted persistent storage. Switching browsers, hosts, or ports opens a different library.
 
-**My library** ([desktop](docs/images/library.png) · [phone](docs/images/library-mobile.png)) marks each import as **PDF only** or **Playable**. Select a piece to reopen it. Use the pencil to change its title or composer and the trash can to request deletion. Confirm with **Delete?** or choose **Cancel**. Keyleaf remembers the last piece you opened and the tempo you set for each piece.
+**My library** ([desktop](docs/images/library.png) · [phone](docs/images/library-mobile.png)) opens a full page that works offline. Search by title or composer, filter by **Playable** or **PDF only**, and sort by date, title or composer. Select a score to practice it. **Back to practice** returns to your current movement and position.
+
+Use the pencil to edit a title or composer. The trash can asks for confirmation before deleting a score and its saved files. On phones, tap **…** beside a score to see downloads, edit and delete. Keyleaf remembers the last piece you opened and the tempo you set for each piece.
 
 Use the download button next to a score to save its original file. PDFs with attached corrections have separate downloads for the PDF and the attachment. Older imports that only kept decoded notes offer a MusicXML copy. Keyleaf cannot recover the original compressed file from that copy.
 

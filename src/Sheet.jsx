@@ -53,6 +53,7 @@ export function Sheet({
     const svg = root.querySelector('svg')
     const size = () => {
       const box = svg.getBoundingClientRect()
+      if (!box.height) return // The library temporarily hides the player.
       const natural = Number.parseFloat(svg.getAttribute('height'))
       // The previous scale is still applied during a resize.
       const ratio = natural / box.height

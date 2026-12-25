@@ -34,6 +34,28 @@
   display: flex;
   gap: clamp(22px, 3vw, 50px);
 }
+.home .appLinks {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 28px);
+}
+@media (max-width: 850px) {
+  .home nav {
+    display: none;
+  }
+  .home .appLinks {
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px) {
+  .home .open svg {
+    display: none;
+  }
+  .home header {
+    width: 92%;
+  }
+}
+.home .appLinks a:first-child:hover,
 .home nav a:hover,
 .home footer a:hover {
   text-decoration: underline;
@@ -322,9 +344,6 @@
 @media (max-width: 700px) {
   .home header {
     padding: 17px 0;
-  }
-  .home nav {
-    display: none;
   }
   .home .open {
     font-size: 14px;

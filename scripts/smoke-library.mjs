@@ -123,6 +123,9 @@ try {
   assert.equal((await records()).multi.version, undefined)
   await page.evaluate(() => delete sessionStorage.full)
   await page.reload()
+  await heading('My library')
+  assert.equal(new URL(page.url()).hash, '#library')
+  await button('Back to practice').click()
   await heading('Book')
   await page.locator('.playhead').waitFor()
   assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '97')
@@ -135,7 +138,27 @@ try {
   assert.equal(migrated.manual.parts, null)
   assert.equal(migrated.manual.xml, demo.xml)
   await button('My library').click()
+  assert.equal(await page.getByRole('dialog').count(), 0)
   await page.getByText(/Only a MusicXML copy/).waitFor()
+  await page.getByRole('searchbox').fill('no matches')
+  await button('Clear search and filters').click()
+  await page.getByLabel('Sort scores').selectOption('title')
+  assert.equal(await page.locator('.song strong').first().innerText(), 'Book')
+  await page.goBack()
+  await heading('Book')
+  await page.locator('.status select').selectOption('1')
+  await page.locator('.playhead').waitFor()
+  await page.goForward()
+  await button('Edit Book').click()
+  await page.getByLabel('Composer (optional)').fill('New composer')
+  await button('Save changes').click()
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  await page.getByRole('searchbox').fill('NEW composer')
+  assert.equal(await page.locator('.song').count(), 1)
+  await button('Back to practice').click()
+  await heading('Book')
+  assert.equal(await page.locator('.status select').inputValue(), '1')
+  await button('My library').click()
   await download(
     'Download MusicXML copy for Earlier import',
     'Earlier import.musicxml',
@@ -143,7 +166,30 @@ try {
   )
   await download('Download PDF for Book', 'Book.pdf', pdf)
 
+  // An older correction was stored as decoded XML, without a separate file.
+  enabled = true
   await page.getByRole('button', { name: /^Corrections/ }).click()
+  await button('Original PDF').click()
+  await page.route(
+    '**/api/read',
+    (route) => route.fulfill({ json: [demo.xml + ' '] }),
+    { times: 1 },
+  )
+  await button('Read notes').click()
+  await button('Send PDF').click()
+  await button('Original PDF').waitFor()
+  enabled = false
+  await page.reload()
+  await heading('Corrections')
+  const recognized = await records()
+  assert.equal(recognized.manual.xml, demo.xml + ' ')
+  await button('My library').click()
+  await download(
+    'Download attachment for Corrections',
+    'Corrections.musicxml',
+    Buffer.from(demo.xml),
+  )
+  await button('Back to practice').click()
   await button('Original PDF').click()
   const attach = page.locator('.scoreTop input[type=file]')
   await page.evaluate(() => (sessionStorage.full = 'yes'))
@@ -152,7 +198,7 @@ try {
     .locator('.alert')
     .filter({ hasText: /storage is full/ })
     .click()
-  assert.deepEqual(await records(), migrated)
+  assert.deepEqual(await records(), recognized)
   await page.evaluate(() => delete sessionStorage.full)
   await attach.setInputFiles(input)
   await button('Original PDF').waitFor()
@@ -191,12 +237,19 @@ try {
   await download('Download attachment for Corrections', input.name, mxl)
   await download('Download PDF for Corrections', 'Book.pdf', pdf)
   await page.setViewportSize({ width: 320, height: 720 })
+  await button('Actions for Corrections').click()
+  assert.ok(
+    await page
+      .locator('.libraryPage')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  )
   await button('Delete Corrections').click()
   assert.ok(
     await page
       .locator('dialog')
       .evaluate((el) => el.scrollWidth <= el.clientWidth),
   )
+  await button('Cancel').click()
   await page.setViewportSize({ width: 1280, height: 720 })
 
   // Decoding strips a UTF-8 BOM. The original still needs to include it.
@@ -236,6 +289,9 @@ try {
   await page.reload()
   await heading('Printed')
   await button('My library').click()
+  await button('PDF only').click()
+  assert.equal(await page.locator('.song').count(), 1)
+  await button('All scores').click()
   await download('Download PDF for Printed', 'Printed.pdf', printed)
   assert.equal(
     uploads,
@@ -251,9 +307,12 @@ try {
     }
   })
   await button('Delete Renamed').click()
-  await button('Delete Renamed').click()
+  await button('Delete score').click()
   await page.getByText(/Could not delete/).waitFor()
   assert.deepEqual(await records(), saved)
+  await button('Cancel').click()
+  await button('Back to practice').click()
+  await heading('Printed')
   await page.evaluate(() => (sessionStorage.blocked = 'yes'))
   await page.reload()
   await page.getByText(/Could not open your saved library/).waitFor()
@@ -270,6 +329,7 @@ try {
   await page.evaluate(() => delete sessionStorage.blocked)
   enabled = true
   await page.reload()
+  await button('Back to practice').click()
   await heading('Printed')
   assert.deepEqual(await records(), saved)
 
@@ -302,6 +362,19 @@ try {
     await button('Follow notes').waitFor()
     assert.deepEqual(await records(), saved)
   }
+  enabled = false
+  await page.route(
+    '**/api/read',
+    (route) => route.fulfill({ status: 503, body: 'Recognition unavailable' }),
+    { times: 1 },
+  )
+  await button('Read notes').click()
+  await button('Send PDF').click()
+  await page.getByText('Recognition unavailable', { exact: false }).click()
+  await button('Follow notes').waitFor()
+  assert.equal(await button('Read notes').count(), 0)
+  await button('Attach MusicXML').waitFor()
+  enabled = true
   await button('Follow notes').click()
   await page.locator('.playhead').waitFor()
   assert.equal(await page.locator('.status option').count(), 2)
@@ -330,7 +403,10 @@ try {
       await other.getByRole('button', { name: 'My library' }).click()
       const remove = other.getByRole('button', { name: 'Delete Printed' })
       await remove.click()
-      await remove.click()
+      await other
+        .getByRole('button', { name: 'Delete score', exact: true })
+        .click()
+      await other.getByRole('button', { name: 'Back to practice' }).click()
       await other.getByRole('heading', { name: demo.title }).waitFor()
     }
     const latest = await records()
@@ -356,10 +432,10 @@ try {
   await page.getByText(/changed or was removed/).waitFor()
   await button('Cancel').click()
   await button('Delete Book').click()
-  await button('Delete Book').click()
+  await button('Delete score').click()
   await page.getByText(/changed or was removed/).waitFor()
   await page.reload()
-  await button('My library').click()
+  await heading('My library')
   await download('Download PDF for New book', 'Book.pdf', pdf)
   await other.close()
   assert.deepEqual(errors, [])
