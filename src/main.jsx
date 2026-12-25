@@ -115,6 +115,15 @@ function App() {
     show(null)
     library.leave()
   }
+  function restored(records) {
+    setSongs((items) =>
+      [...items.filter((item) => item.id !== 'demo'), ...records]
+        .sort((a, b) => b.date - a.date)
+        .concat(demo),
+    )
+    const last = preference('lastSong')
+    if (records.some((record) => record.id === last)) choose(last)
+  }
   async function remove(item) {
     await deleteSong(item)
     setSongs((before) => before.filter((s) => s.id !== item.id))
@@ -286,6 +295,7 @@ function App() {
           add={() => show('import')}
           close={library.leave}
           loading={loadingLibrary}
+          onRestored={restored}
         />
       )}
       {modal === 'import' && !loadingLibrary && (

@@ -60,9 +60,9 @@ The first integration PR covers [M1](#m1), [M2](#m2) and [M3](#m3) together. For
 
 **Download originals and restore the whole library offline**
 
-- [ ] Download a single original, or the available MusicXML for legacy entries. Export a portable archive with a versioned manifest, originals, parts, corrections, titles, composers and practice settings.
-- [ ] Restore into a fresh profile offline and compare file bytes, metadata, tempo and playback. Skip the demo and prevent duplicate imports or silent overwrites.
-- [ ] Validate the archive before changing the library. Test corrupt, oversized, unsupported and interrupted restores, and leave the existing library intact on failure.
+- [x] Download a single original, or the available MusicXML for legacy entries. Export a portable archive with a versioned manifest, originals, parts, corrections, titles, composers and practice settings.
+- [x] Restore into a fresh profile offline and compare file bytes, metadata, tempo and playback. Skip the demo and prevent duplicate imports or silent overwrites.
+- [x] Validate the archive before changing the library. Test corrupt, oversized, unsupported and interrupted restores, and leave the existing library intact on failure.
 
 ### M6
 

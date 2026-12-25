@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { downloadScore, scoreFiles } from './libraryStore'
 import './library.css'
+import { Backup } from './Backup'
 import { OfflineStatus } from './OfflineStatus'
 import {
   Download,
@@ -15,6 +16,7 @@ import {
   Ellipsis,
   ChevronDown,
   HardDrive,
+  Archive,
   X,
   LoaderCircle,
 } from 'lucide-react'
@@ -261,7 +263,9 @@ export function Library({
   pending,
   warning,
   loading,
+  onRestored,
 }) {
+  const [backingUp, setBackingUp] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const [expanded, expand] = useState(null)
@@ -298,7 +302,16 @@ export function Library({
           <button onClick={close}>
             <ArrowLeft /> Back to practice
           </button>
-          <OfflineStatus />
+          <div className="libraryStorage">
+            <OfflineStatus />
+            <button
+              className="backupButton"
+              disabled={loading}
+              onClick={() => setBackingUp(true)}
+            >
+              <Archive /> Backup &amp; restore
+            </button>
+          </div>
         </div>
       </header>
       <div className="shelfHero">
@@ -405,6 +418,19 @@ export function Library({
           </p>
         </footer>
       </div>
+      {backingUp && (
+        <Modal title="Backup & restore" close={() => setBackingUp(false)}>
+          <Backup
+            songs={songs}
+            close={() => setBackingUp(false)}
+            onRestored={(records) => {
+              search('')
+              setFilter('All scores')
+              onRestored(records)
+            }}
+          />
+        </Modal>
+      )}
       {editing && (
         <EditScore song={editing} edit={edit} close={() => setEditing(null)} />
       )}

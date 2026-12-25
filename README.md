@@ -62,6 +62,16 @@ Use the download button next to a score to save its original file. PDFs with att
 
 The Express server processes one PDF at a time, up to 50 MB and 15 minutes per attempt. It removes temporary files after conversion. Importing an identical PDF can reuse a saved automatic transcription offline. Keyleaf checks the file size and SHA-256 digest first. Manually attached corrections stay with their own library entry.
 
+### Back up or restore a library
+
+1. In **My library**, open [**Backup & restore**](docs/images/backup-desktop.png) and choose **Download backup**. Keep the ZIP in a safe place. Anyone with the file can read it.
+2. On the destination device, open Keyleaf once and wait for **Ready offline**. You can disconnect before restoring. Go to **My library → Backup & restore → Choose backup** and select the original ZIP.
+3. [Review the scores](docs/images/restore-mobile.png) before choosing **Restore**. Keyleaf adds missing scores and skips IDs already present, including entries you edited locally. It also skips identical files with matching notes already in the destination. If the library changes during preview, reload and try again.
+
+The ZIP includes a versioned manifest, available originals, corrections, saved movements, titles, composers and tempos. An empty library also uses the saved last score and keyboard visibility when those preferences are unset. The built-in study is excluded. Backups use no account or upload.
+
+Keyleaf checks the ZIP before writing anything. Keep it intact for restore. You can separately extract the files with a ZIP reader. The current in-memory format supports up to 128 MB, 1,000 scores and 5,000 files including the manifest. For larger collections, download individual files from their rows.
+
 ## Practice controls
 
 ![Right-hand practice with the bass staff dimmed, a passage selected in green, and the next piano key glowing](docs/images/passage.png)
@@ -94,6 +104,8 @@ npm test
 ```
 
 Run `npm run build` and then `npm run smoke:offline` for the offline Chrome checks. The script starts a temporary loopback server, interrupts setup, restarts Chrome without the server, and tests a failed update followed by a successful retry.
+
+Run `npm run smoke:backup` after the build to export and restore using two isolated Chrome profiles with the server stopped. The test compares originals and settings, checks playback after a cold restart and exercises canceled, interrupted and conflicting restores.
 
 With the server running, use a second terminal for the Chrome checks. Set `APP_URL` if you changed the server address. The default smoke run uses a generated PDF and mocks recognition. The optional `TEST_PDF` run and PDF benchmark explicitly send the selected PDF to the server and require a working Audiveris setup.
 
