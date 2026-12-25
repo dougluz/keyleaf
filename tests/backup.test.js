@@ -133,3 +133,52 @@ test('reject incompatible formats, unexpected files and invalid records before p
     await assert.rejects(readBackup(await changedBackup(change)))
   await assert.rejects(readBackup(await changedBackup(() => {}, 6)), /damaged/)
 })
+
+test('intact backups with unplayable notes fail before preview, including later parts', async () => {
+  const broken = '<score-partwise/>'
+  for (const [entry, message] of [
+    [{ ...songs[2], xml: broken }, /Earlier study.*playable/],
+    [{ ...songs[4], parts: [demo.xml, broken] }, /Book.*part 2.*playable/i],
+  ]) {
+    const archive = await createBackup([songs[3], entry], () => null)
+    await assert.rejects(readBackup(archive), message)
+  }
+})
+
+test('a previously stored correction with a slash in its name round-trips beside another score', async () => {
+  const correction = new File([demo.xml + '\n'], 'Op. 9/2.musicxml')
+  const book = { ...songs[4], title: 'Op. 9/2', xmlFile: correction }
+  const archive = await createBackup([book, songs[3]], () => null)
+  const files = unzipSync(new Uint8Array(await archive.arrayBuffer()))
+  assert.ok(files['scores/1/correction.musicxml'])
+  assert.ok(Object.keys(files).every((path) => !path.includes('Op.')))
+  const { songs: restored } = await readBackup(archive)
+  assert.equal(restored.length, 2)
+  assert.equal(restored[0].title, 'Op. 9/2')
+  assert.equal(restored[0].xmlFile.name, 'Op. 9_2.musicxml')
+  assert.deepEqual(
+    await restored[0].xmlFile.arrayBuffer(),
+    await correction.arrayBuffer(),
+  )
+  assert.equal(correction.name, 'Op. 9/2.musicxml')
+  assert.equal(restored[1].xmlFile.name, xmlFile.name)
+})
+
+test('separate source IDs keep intentional copies and subsequent restores respect edits', async () => {
+  const copy = { ...songs[2], id: 'second', title: 'Study copy' }
+  const blob = await createBackup([songs[2], copy], (key) =>
+    key === 'tempo:second' ? '82' : null,
+  )
+  const source = await readBackup(blob)
+  const { additions } = await planRestore(source, [])
+  assert.deepEqual(
+    additions.map((s) => s.id),
+    ['legacy', 'second'],
+  )
+  assert.equal(additions[1].practice.tempo, 82)
+  const local = additions.map((s) => ({ ...s, title: 'Edited locally' }))
+  const repeat = await planRestore(source, local)
+  assert.equal(repeat.skipped, 2)
+  assert.deepEqual(repeat.additions, [])
+  assert.equal(local[1].title, 'Edited locally')
+})

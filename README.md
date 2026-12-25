@@ -66,11 +66,13 @@ The Express server processes one PDF at a time, up to 50 MB and 15 minutes per a
 
 1. In **My library**, open [**Backup & restore**](docs/images/backup-desktop.png) and choose **Download backup**. Keep the ZIP in a safe place. Anyone with the file can read it.
 2. On the destination device, open Keyleaf once and wait for **Ready offline**. You can disconnect before restoring. Go to **My library → Backup & restore → Choose backup** and select the original ZIP.
-3. [Review the scores](docs/images/restore-mobile.png) before choosing **Restore**. Keyleaf adds missing scores and skips IDs already present, including entries you edited locally. It also skips identical files with matching notes already in the destination. If the library changes during preview, reload and try again.
+3. [Review the scores](docs/images/restore-mobile.png) before choosing **Restore**. Keyleaf adds missing scores and skips IDs already present, including entries you edited locally. It also skips identical files with matching notes already in the destination. Separate copies in the source library keep their own IDs and settings when restored into an empty library. Restoring the same ZIP again won’t duplicate them. If the library changes during preview, reload and try again.
 
 The ZIP includes a versioned manifest, available originals, corrections, saved movements, titles, composers and tempos. An empty library also uses the saved last score and keyboard visibility when those preferences are unset. The built-in study is excluded. Backups use no account or upload.
 
-Keyleaf checks the ZIP before writing anything. Keep it intact for restore. You can separately extract the files with a ZIP reader. The current in-memory format supports up to 128 MB, 1,000 scores and 5,000 files including the manifest. For larger collections, download individual files from their rows.
+Before writing anything, Keyleaf checks the ZIP and tests playback of every saved MusicXML score and movement. If a check fails, the destination library and preferences stay unchanged.
+
+Keep the original ZIP intact for restore. You can separately extract the files with a ZIP reader. The current in-memory format supports up to 128 MB, 1,000 scores and 5,000 files including the manifest. For larger collections, download individual files from their rows.
 
 ## Practice controls
 

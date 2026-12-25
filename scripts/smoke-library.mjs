@@ -55,7 +55,7 @@ try {
           for (const song of [
             { id: 'multi', title: 'Book', pdf, parts: [xml, xml + ' '], xml },
             { id: 'old', title: 'Earlier import', xml },
-            { id: 'manual', title: 'Corrections', pdf, parts: null, xml },
+            { id: 'manual', title: 'Op. 9/2', pdf, parts: null, xml },
           ])
             store.put({ ...song, date: 1 }, song.id)
           tx.oncomplete = resolve
@@ -168,7 +168,7 @@ try {
 
   // An older correction was stored as decoded XML, without a separate file.
   enabled = true
-  await page.getByRole('button', { name: /^Corrections/ }).click()
+  await page.getByRole('button', { name: /^Op\. 9\/2/ }).click()
   await button('Original PDF').click()
   await page.route(
     '**/api/read',
@@ -180,15 +180,38 @@ try {
   await button('Original PDF').waitFor()
   enabled = false
   await page.reload()
-  await heading('Corrections')
+  await heading('Op. 9/2')
   const recognized = await records()
   assert.equal(recognized.manual.xml, demo.xml + ' ')
+  assert.equal(recognized.manual.file, 'Op. 9_2.musicxml')
   await button('My library').click()
   await download(
-    'Download attachment for Corrections',
-    'Corrections.musicxml',
+    'Download attachment for Op. 9/2',
+    'Op. 9_2.musicxml',
     Buffer.from(demo.xml),
   )
+  // A slash in a title must not prevent a full export after recognition.
+  await button('Backup & restore').click()
+  const zip = page.waitForEvent('download')
+  await button('Download backup').click()
+  const path = await (await zip).path()
+  await button('Close').click()
+  const fresh = await browser.newPage()
+  const freshButton = (name) => fresh.getByRole('button', { name, exact: true })
+  await fresh.goto(practice + '#library')
+  await freshButton('Backup & restore').click()
+  await fresh.locator('.backup input[type=file]').setInputFiles(path)
+  await freshButton('Restore 3 scores').click()
+  await fresh.getByText('Restored 3 scores.').waitFor()
+  await freshButton('Close').click()
+  await freshButton('Edit Book').waitFor()
+  const copy = fresh.waitForEvent('download')
+  await freshButton('Download attachment for Op. 9/2').click()
+  assert.deepEqual(
+    await readFile(await (await copy).path()),
+    Buffer.from(demo.xml),
+  )
+  await fresh.close()
   await button('Back to practice').click()
   await button('Original PDF').click()
   const attach = page.locator('.scoreTop input[type=file]')
@@ -234,16 +257,16 @@ try {
   await page.locator('.playhead').waitFor()
   await button('My library').click()
   await download('Download original for Renamed', input.name, mxl)
-  await download('Download attachment for Corrections', input.name, mxl)
-  await download('Download PDF for Corrections', 'Book.pdf', pdf)
+  await download('Download attachment for Op. 9/2', input.name, mxl)
+  await download('Download PDF for Op. 9/2', 'Book.pdf', pdf)
   await page.setViewportSize({ width: 320, height: 720 })
-  await button('Actions for Corrections').click()
+  await button('Actions for Op. 9/2').click()
   assert.ok(
     await page
       .locator('.libraryPage')
       .evaluate((el) => el.scrollWidth <= el.clientWidth),
   )
-  await button('Delete Corrections').click()
+  await button('Delete Op. 9/2').click()
   assert.ok(
     await page
       .locator('dialog')

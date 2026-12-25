@@ -7,6 +7,7 @@ import express from 'express'
 import { zipSync } from 'fflate'
 import { chromium } from 'playwright'
 import { demo } from '../src/moonlight.js'
+import { createBackup } from '../src/libraryBackup.js'
 
 const temp = await mkdtemp(join(tmpdir(), 'keyleaf-backup-'))
 const server = express().use(express.static('dist')).listen(0, '127.0.0.1')
@@ -240,6 +241,34 @@ try {
   const before = await state()
   assert.equal(before.songs.length, 1)
   await click('Backup & restore')
+  // These archives have valid checksums. A later broken score must prevent
+  // even the first valid score and its tempo from being committed.
+  const valid = { id: 'first', title: 'First', xml: demo.xml }
+  for (const entry of [
+    { id: 'single', title: 'Standalone', xml: '<score-partwise/>' },
+    {
+      id: 'parts',
+      title: 'Two movements',
+      pdf: new File([pdf], 'book.pdf'),
+      xml: demo.xml,
+      parts: [demo.xml, '<score-partwise/>'],
+    },
+  ]) {
+    const invalid = await createBackup([valid, entry], (key) =>
+      key === 'tempo:first' ? '93' : null,
+    )
+    await selectBackup(Buffer.from(await invalid.arrayBuffer()))
+    const alert = page
+      .locator('.backup [role=alert]')
+      .filter({ hasText: entry.title })
+    await alert.waitFor()
+    assert.match(
+      await alert.innerText(),
+      entry.parts ? /part 2.*playable/i : /playable/,
+    )
+    assert.equal(await button('Restore 2 scores').count(), 0)
+    assert.deepEqual(await state(), before)
+  }
   await selectBackup(archive)
   await button('Restore 3 scores').waitFor()
   await page.evaluate(() => {

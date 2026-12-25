@@ -1,4 +1,6 @@
 import { zipSync, unzipSync } from 'fflate'
+import { scoreFilename } from './archive.js'
+import { renderScore } from './notation.js'
 
 // Store files without another compression layer. The ZIP works in an ordinary
 // file manager and restore never needs to inflate untrusted compressed data.
@@ -32,7 +34,8 @@ async function digest(bytes) {
 function fileInfo(file, fallback) {
   if (!file) return null
   return {
-    name: file.name || fallback,
+    // Earlier releases could save a correction using its unsanitized title.
+    name: scoreFilename(file.name || fallback),
     type: file.type,
     lastModified: file.lastModified ?? 0,
   }
@@ -44,7 +47,7 @@ function checkFile(info, extension) {
     typeof info.name === 'string' &&
       extension.test(info.name) &&
       info.name.length <= 512 &&
-      !/[\/\\\u0000-\u001f]/.test(info.name),
+      scoreFilename(info.name) === info.name,
   )
   check(
     typeof info.type === 'string' &&
@@ -247,9 +250,40 @@ async function unpack(file, signal) {
   return { songs, keyboard: manifest.keyboard, lastSong: manifest.lastSong }
 }
 
+// A valid ZIP can contain legacy transcriptions the player cannot open.
+// Check one movement at a time, before previewing any additions.
+async function validatePlayback(songs, signal) {
+  let lastYield = performance.now()
+  for (const song of songs) {
+    const movements = song.parts ?? (song.xml ? [song.xml] : [])
+    for (const [index, xml] of movements.entries()) {
+      // Give the dialog a chance to repaint and handle cancellation on large backups.
+      if (performance.now() - lastYield > 50) {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        lastYield = performance.now()
+      }
+      signal?.throwIfAborted()
+      try {
+        await renderScore(xml)
+      } catch {
+        const part = song.parts ? ' (part ' + (index + 1) + ')' : ''
+        throw new BackupError(
+          '“' +
+            song.title +
+            '”' +
+            part +
+            ' has no playable notes. Check the score in the original library.',
+        )
+      }
+    }
+  }
+}
+
 export async function readBackup(file, signal) {
   try {
-    return await unpack(file, signal)
+    const backup = await unpack(file, signal)
+    await validatePlayback(backup.songs, signal)
+    return backup
   } catch (error) {
     if (error instanceof BackupError || signal?.aborted) throw error
     throw new BackupError(
