@@ -25,7 +25,7 @@ import '@fontsource-variable/newsreader'
 import '@fontsource-variable/dm-sans'
 import './style.css'
 import { demo } from './moonlight'
-import { musicXML } from './archive'
+import { musicXML, scoreFilename } from './archive'
 import { matchingParts } from './reuse'
 import { useRecognition } from './recognition'
 import { engrave } from './score'
@@ -115,6 +115,15 @@ function App() {
     show(null)
     library.leave()
   }
+  function restored(records) {
+    setSongs((items) =>
+      [...items.filter((item) => item.id !== 'demo'), ...records]
+        .sort((a, b) => b.date - a.date)
+        .concat(demo),
+    )
+    const last = preference('lastSong')
+    if (records.some((record) => record.id === last)) choose(last)
+  }
   async function remove(item) {
     await deleteSong(item)
     setSongs((before) => before.filter((s) => s.id !== item.id))
@@ -138,9 +147,13 @@ function App() {
     // Older PDFs kept the manual correction only in xml. Preserve that
     // download in the same write that replaces the playback data.
     if (item.xml && !item.xmlFile && !item.parts?.length) {
-      changes.xmlFile = new File([item.xml], item.title + '.musicxml', {
-        type: 'application/vnd.recordare.musicxml+xml',
-      })
+      changes.xmlFile = new File(
+        [item.xml],
+        scoreFilename(item.title + '.musicxml'),
+        {
+          type: 'application/vnd.recordare.musicxml+xml',
+        },
+      )
     }
     const saved = await updateSong(item, changes)
     display({ ...saved, contentRevision: saved.revision })
@@ -286,6 +299,7 @@ function App() {
           add={() => show('import')}
           close={library.leave}
           loading={loadingLibrary}
+          onRestored={restored}
         />
       )}
       {modal === 'import' && !loadingLibrary && (

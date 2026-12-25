@@ -64,6 +64,7 @@ export async function loadLibrary() {
     }
     songs.push(song)
   }
+  applyPracticeDefaults(songs)
   return { songs, warning }
 }
 
@@ -156,9 +157,13 @@ export function downloadScore(song, source) {
     new Blob([song.xml], {
       type: 'application/vnd.recordare.musicxml+xml',
     })
+  downloadFile(blob, source.name)
+}
+
+export function downloadFile(blob, name) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = source.name
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
@@ -195,4 +200,91 @@ export function savePreference(key, value) {
     temporary.set(key, value == null ? null : String(value))
     return false
   }
+}
+
+// Snapshot the entire store, including edits from other tabs. Never represent
+// a partial export as a full backup if a record cannot be read.
+export async function backupSongs() {
+  try {
+    const rows = await entries(store)
+    return rows
+      .map(([id, record]) => {
+        if (record?.id !== id) throw new Error()
+        return versioned(record)
+      })
+      .filter((song) => song.id !== 'demo')
+  } catch (error) {
+    throw new LibraryError(
+      'Could not read the entire library. Reload before backing up.',
+      { cause: error },
+    )
+  }
+}
+
+// The restored defaults travel with their scores in IndexedDB. Only mirror
+// them into empty preference slots after commit. If the tab closes in between,
+// the next load can finish this step without overwriting subsequent practice.
+function applyPracticeDefaults(songs) {
+  function fill(key, value) {
+    if (value != null && preference(key) == null) savePreference(key, value)
+  }
+  for (const song of songs) {
+    if (!song.practice) continue
+    fill('tempo:' + song.id, song.practice.tempo)
+    fill('printed:' + song.id, song.practice.printed)
+    if (song.practice.selected) {
+      fill('keyboard', song.practice.keyboard)
+      fill('lastSong', song.id)
+    }
+  }
+}
+
+export async function restoreSongs({ additions, existing }, signal) {
+  const expected = new Map(existing.map((song) => [song.id, song.revision]))
+  const records = additions.map((song) =>
+    versioned({ ...song, revision: Date.now() }),
+  )
+  try {
+    await store('readwrite', async (table) => {
+      const tx = table.transaction
+      const done = promisifyRequest(tx)
+      const abort = () => {
+        try {
+          tx.abort()
+        } catch {
+          // A completed transaction can no longer be canceled.
+        }
+      }
+      try {
+        signal.throwIfAborted()
+        signal.addEventListener('abort', abort, { once: true })
+        const current = await promisifyRequest(table.getAll())
+        if (
+          current.length !== expected.size ||
+          current.some(
+            (song) =>
+              !expected.has(song.id) || expected.get(song.id) !== song.revision,
+          )
+        ) {
+          throw new LibraryError(
+            'The library changed. Reload and check the backup again.',
+          )
+        }
+        for (const record of records) table.add(record, record.id)
+        await done
+      } catch (error) {
+        // A synchronous failure on a later add must roll back the earlier ones.
+        abort()
+        await done.catch(() => {})
+        throw error
+      } finally {
+        signal.removeEventListener('abort', abort)
+      }
+    })
+  } catch (error) {
+    if (error instanceof LibraryError) throw error
+    throw storageError('Could not restore the backup.', error)
+  }
+  applyPracticeDefaults(records)
+  return records
 }

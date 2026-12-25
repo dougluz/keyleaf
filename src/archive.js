@@ -1,4 +1,10 @@
 import { unzipSync, strFromU8 } from 'fflate'
+
+// Titles are free text. Keep separators and control characters out of filenames.
+export function scoreFilename(name) {
+  return name.replace(/[/\\\u0000-\u001f]/g, '_')
+}
+
 export function musicXML(bytes) {
   let xml
   if (bytes[0] === 80 && bytes[1] === 75) {
