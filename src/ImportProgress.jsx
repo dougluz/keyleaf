@@ -110,7 +110,7 @@ function ScoreIllustration() {
   )
 }
 
-export function ImportProgress({ onPreview }) {
+export function ImportProgress({ onPreview, onCancel }) {
   return (
     <div className="importProgress">
       <ScoreIllustration />
@@ -118,6 +118,7 @@ export function ImportProgress({ onPreview }) {
       <button onClick={onPreview}>
         <FileText /> View original PDF
       </button>
+      {onCancel && <button onClick={onCancel}>Cancel</button>}
     </div>
   )
 }

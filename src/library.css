@@ -1,0 +1,450 @@
+main.libraryPage {
+  display: block;
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  --status-width: clamp(108px, 14vw, 170px);
+  --files-width: 202px;
+  --actions-width: 88px;
+}
+.libraryPage .nav button {
+  color: var(--green);
+}
+.libraryPage .offlineStatus {
+  margin-left: auto;
+}
+.shelfWidth {
+  width: min(1080px, 100% - 2 * var(--edge));
+  margin-inline: auto;
+}
+.shelfHero {
+  background:
+    linear-gradient(to bottom, transparent 64%, var(--paper)),
+    linear-gradient(to right, var(--paper), transparent 80%),
+    url('/valley.png') center 53% / cover;
+}
+.shelfHero .shelfWidth {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(40px, 6vh, 76px) 0;
+}
+.shelfHero h1 {
+  color: #193e30;
+  font: 500 clamp(38px, 5vw, 64px)/1 var(--serif);
+  letter-spacing: -0.045em;
+  padding-top: 0.14em;
+  outline: none;
+}
+.libraryTools,
+.scoreFilters,
+.scoreSearch,
+.scoreSort,
+.scoreRow,
+.scoreActions,
+.songFiles,
+.libraryPage footer {
+  display: flex;
+  align-items: center;
+}
+.libraryTools {
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.scoreFilters {
+  gap: 4px;
+  margin-right: auto;
+}
+.scoreFilters button {
+  color: #526059;
+  padding: 11px 17px;
+  border-radius: 24px;
+}
+.scoreFilters button[aria-pressed='true'] {
+  background: #e0ede4;
+  color: #16513b;
+  font-weight: 650;
+}
+.scoreSearch,
+.scoreSort {
+  border: 1px solid #d6ddd4;
+  border-radius: 11px;
+  height: 44px;
+  background: #fffefa;
+  color: #536258;
+  font-size: 14px;
+  position: relative;
+}
+.scoreSearch {
+  padding: 0 12px;
+  gap: 10px;
+  width: min(28vw, 310px);
+}
+.scoreSearch input {
+  border: 0;
+  background: none;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  color: #203a2d;
+}
+.scoreSearch input::placeholder {
+  color: #6c766e;
+}
+.scoreSearch:focus-within,
+.scoreSort:focus-within {
+  outline: 3px solid #7eac97;
+  outline-offset: 2px;
+}
+.scoreSort select {
+  height: 100%;
+  padding: 0 34px 0 39px;
+  border: none;
+  outline: none;
+  appearance: none;
+  cursor: pointer;
+  background: none;
+  font-weight: 550;
+}
+.scoreSort svg {
+  position: absolute;
+  left: 13px;
+  pointer-events: none;
+}
+.scoreSort svg:last-child {
+  left: auto;
+  right: 11px;
+  width: 15px;
+}
+.libraryTools svg.lucide,
+.scoreActions svg.lucide,
+.libraryPage footer svg.lucide {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.scoreColumns {
+  display: grid;
+  grid-template-columns: 1fr var(--status-width) var(--files-width) var(
+      --actions-width
+    );
+  padding: 12px 0;
+  color: #68716a;
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  border-bottom: 1px solid var(--line);
+}
+.scoreColumns span:first-child {
+  padding-left: 12px;
+}
+.scoreColumns span:nth-child(3) {
+  padding-left: 10px;
+}
+.scoreColumns span:last-child {
+  text-align: center;
+}
+.scoreList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scoreRow {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+}
+.song {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) var(--status-width);
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  padding: 10px 0 10px 10px;
+  gap: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 701px) {
+  .scoreRow:has(.song:only-child) {
+    padding-right: calc(var(--files-width) + var(--actions-width));
+  }
+}
+.cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 54px;
+  border-radius: 3px 8px 8px 3px;
+  background: #dcebe0;
+  color: #27664b;
+  box-shadow:
+    inset 4px 0 #0001,
+    inset 5px 0 #fff7;
+}
+.cover.paper {
+  background: #f5e9d6;
+  color: #865723;
+}
+.cover svg.lucide {
+  margin-left: 3px;
+  width: 22px;
+  height: 22px;
+}
+.scoreTitle {
+  padding: 0 18px;
+  min-width: 0;
+}
+.scoreTitle strong {
+  font-size: 17px;
+  font-weight: 640;
+}
+.song[aria-current] .scoreTitle strong {
+  color: var(--green);
+}
+.song[aria-current] .scoreTitle strong:after {
+  content: 'Open';
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #b4d1c0;
+  border-radius: 5px;
+  vertical-align: middle;
+  padding: 1px 6px;
+  margin-left: 9px;
+}
+.scoreState {
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 550;
+  color: #365e4a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scoreState:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #488960;
+}
+.scoreState[data-state='PDF only'] {
+  color: #805520;
+}
+.scoreState[data-state='PDF only']:before {
+  background: #c38f45;
+}
+.scoreState[data-state='Unreadable'] {
+  color: #99371b;
+}
+.scoreState[data-state='Unreadable']:before {
+  background: currentColor;
+}
+.songFiles {
+  width: var(--files-width);
+  color: var(--green);
+}
+.scoreActions > button {
+  width: 44px;
+  height: 44px;
+  color: #526359;
+}
+.scoreActions > button.delete {
+  color: #96503b;
+}
+.scoreActions > button.delete:hover {
+  background: #fcf0ea;
+  color: #913415;
+}
+.scoreActions .songFiles button {
+  font-size: 13px;
+  gap: 6px;
+  padding: 12px 10px;
+}
+.moreActions,
+.scoreActions > button span {
+  display: none;
+}
+.libraryPage footer {
+  gap: 8px;
+  color: #606f64;
+  font-size: 13px;
+  margin: 28px 0 44px;
+}
+.primary.confirmDelete {
+  background: #9b3e25;
+}
+.primary.confirmDelete:hover:not(:disabled) {
+  background: #7a311d;
+}
+.noScores {
+  padding: 60px 0;
+  text-align: center;
+}
+.noScores p {
+  font: 500 28px var(--serif);
+}
+.noScores button {
+  color: var(--green);
+}
+@media (max-width: 900px) {
+  .libraryTools {
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .scoreSearch {
+    flex: 1;
+  }
+  .scoreFilters {
+    order: 2;
+    width: 100%;
+  }
+  main.libraryPage {
+    --files-width: 164px;
+  }
+}
+@media (max-width: 700px) {
+  .libraryPage .nav {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 12px;
+  }
+  .libraryPage .divider {
+    display: none;
+  }
+  .libraryPage .offlineStatus {
+    margin: 0;
+    min-height: 22px;
+  }
+  .libraryPage .nav button {
+    padding: 6px;
+    font-size: 14px;
+  }
+  .shelfHero .shelfWidth {
+    padding: 30px 0;
+  }
+  .shelfHero .primary {
+    font-size: 14px;
+  }
+  .shelfHero .primary span span {
+    display: none;
+  }
+  .libraryTools {
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .scoreSort {
+    width: 44px;
+  }
+  .scoreSort select {
+    width: 100%;
+    padding: 0;
+    opacity: 0;
+  }
+  .scoreSort svg:last-child {
+    display: none;
+  }
+  .scoreSearch input {
+    font-size: 16px;
+  }
+  .scoreSearch input::placeholder {
+    font-size: 14px;
+  }
+  .scoreFilters button {
+    font-size: 14px;
+    padding: 10px 13px;
+  }
+  .scoreColumns {
+    display: none;
+  }
+  .scoreList {
+    border-top: 1px solid var(--line);
+    margin-top: 14px;
+  }
+  .scoreRow {
+    flex-wrap: wrap;
+  }
+  .song {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 8px 0;
+    row-gap: 5px;
+  }
+  .cover {
+    grid-row: 1/3;
+    width: 38px;
+    height: 50px;
+  }
+  .scoreTitle {
+    padding: 0 12px;
+  }
+  .scoreTitle strong {
+    font-size: 16px;
+  }
+  .scoreTitle small {
+    font-size: 13px;
+    margin-top: 1px;
+  }
+  .scoreState {
+    grid-column: 2;
+    padding-left: 12px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .scoreState:before {
+    height: 6px;
+    width: 6px;
+  }
+  .moreActions {
+    display: flex;
+    width: 44px;
+    height: 44px;
+  }
+  .moreActions[aria-expanded='true'] {
+    background: #e0ede4;
+  }
+  .scoreActions {
+    display: none;
+  }
+  .scoreActions.expanded {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    padding: 4px 0;
+    gap: 3px;
+    justify-content: flex-end;
+  }
+  .scoreActions .songFiles {
+    width: auto;
+    margin-right: auto;
+  }
+  .scoreActions > button {
+    width: auto;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .scoreActions > button span {
+    display: inline;
+  }
+  .libraryPage footer {
+    align-items: flex-start;
+    line-height: 1.5;
+    margin: 20px 0;
+  }
+}
+@media (max-width: 520px) {
+  .libraryPage .offlineStatus {
+    flex-basis: 100%;
+    justify-content: start;
+  }
+}
+@media (max-width: 365px) {
+  .scoreFilters button {
+    padding-inline: 10px;
+  }
+  .scoreActions > button span {
+    display: none;
+  }
+}

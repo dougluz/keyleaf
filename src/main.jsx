@@ -13,7 +13,6 @@ import {
 import {
   LibraryBig,
   Upload,
-  ChevronDown,
   Maximize,
   Minimize,
   ZoomIn,
@@ -28,6 +27,7 @@ import './style.css'
 import { demo } from './moonlight'
 import { musicXML } from './archive'
 import { matchingParts } from './reuse'
+import { useRecognition } from './recognition'
 import { engrave } from './score'
 import { Sheet, Pdf } from './Sheet'
 import { ImportProgress } from './ImportProgress'
@@ -45,16 +45,52 @@ async function readXML(file) {
 const openImport = new URLSearchParams(location.search).has('import')
 if (openImport) history.replaceState(null, '', location.pathname)
 
+function useLibraryView() {
+  const [visible, setVisible] = useState(location.hash === '#library')
+  useEffect(() => {
+    const sync = () => setVisible(location.hash === '#library')
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
+  function enter() {
+    requestPersistence()
+    history.pushState({ fromPractice: true }, '', '#library')
+    setVisible(true)
+  }
+  function leave() {
+    if (!visible) return
+    if (history.state?.fromPractice) return history.back()
+    history.replaceState(null, '', location.pathname + location.search)
+    setVisible(false)
+  }
+  return { visible, enter, leave }
+}
+
 function App() {
+  const library = useLibraryView()
   const [songs, setSongs] = useState([demo])
   const [current, choose] = useState('demo')
   const [modal, show] = useState(openImport ? 'import' : null)
-  const [pending, reading] = useState(null)
+  const [scanJob, setScanJob] = useState(null)
+  const pending = scanJob?.id
   const [message, alert] = useState('')
   const [libraryError, setLibraryError] = useState('')
   const [loadingLibrary, setLoadingLibrary] = useState(true)
   const midi = useMidi()
   const song = songs.find((s) => s.id === current) || demo
+  const { canRead, recognize } = useRecognition(
+    !library.visible && song.pdf && song.id,
+  )
+  const libraryButton = useRef()
+  const wasInLibrary = useRef(false)
+  useEffect(() => {
+    document.title = library.visible
+      ? 'My library — Keyleaf'
+      : 'Keyleaf — Piano practice'
+    if (wasInLibrary.current && !library.visible) libraryButton.current?.focus()
+    if (wasInLibrary.current !== library.visible) show(null)
+    wasInLibrary.current = library.visible
+  }, [library.visible])
   useEffect(() => {
     loadLibrary()
       .then(({ songs: items, warning }) => {
@@ -77,46 +113,71 @@ function App() {
     choose(item.id)
     remember('lastSong', item.id)
     show(null)
+    library.leave()
   }
   async function remove(item) {
-    await deleteSong(item.id)
+    await deleteSong(item)
     setSongs((before) => before.filter((s) => s.id !== item.id))
-    if (current === item.id) open(demo)
+    if (current === item.id) {
+      choose(demo.id)
+      remember('lastSong', demo.id)
+    }
     savePreference('tempo:' + item.id, null)
     savePreference('printed:' + item.id, null)
   }
   function display(item) {
     setSongs((before) => before.map((s) => (s.id === item.id ? item : s)))
   }
+  async function edit(item, details) {
+    const { revision } = await updateSong(item, details)
+    // Keep the active PDF, movement and player mounted for metadata edits.
+    display({ ...item, ...details, revision })
+  }
   async function saveParts(item, parts) {
-    display(await updateSong(item, { parts, error: null, xml: parts[0] }))
+    const changes = { parts, error: null, xml: parts[0] }
+    // Older PDFs kept the manual correction only in xml. Preserve that
+    // download in the same write that replaces the playback data.
+    if (item.xml && !item.xmlFile && !item.parts?.length) {
+      changes.xmlFile = new File([item.xml], item.title + '.musicxml', {
+        type: 'application/vnd.recordare.musicxml+xml',
+      })
+    }
+    const saved = await updateSong(item, changes)
+    display({ ...saved, contentRevision: saved.revision })
   }
   async function scan(item) {
     show(null)
-    reading(item.id)
+    alert('')
+    const controller = new AbortController()
+    const offline = () =>
+      controller.abort(
+        new Error('Connection lost. Your saved score is unchanged.'),
+      )
+    window.addEventListener('offline', offline, { signal: controller.signal })
+    setScanJob({ id: item.id, cancel: () => controller.abort() })
     try {
-      const response = await fetch('/api/read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/pdf' },
-        body: item.pdf,
-      })
-      if (!response.ok) throw new Error((await response.text()).slice(0, 160))
-      const parts = await response.json()
-      if (!Array.isArray(parts) || !parts[0])
-        throw new Error('Reading notes failed.')
+      const parts = await recognize(item.pdf, controller.signal)
+      controller.signal.throwIfAborted()
+      window.removeEventListener('offline', offline)
+      setScanJob({ id: item.id })
       await saveParts(item, parts)
     } catch (error) {
-      if (error instanceof LibraryError) return alert(error.message)
-      // A network failure is transient. Never write the old PDF over an edit.
-      display({
-        ...item,
-        error:
-          error instanceof TypeError
-            ? 'Could not reach the recognition server. Your PDF is still saved. Try again later or attach MusicXML.'
-            : error.message || 'Reading notes failed.',
-      })
+      if (controller.signal.aborted) {
+        const reason = controller.signal.reason
+        if (reason.name !== 'AbortError') alert(reason.message)
+      } else if (error instanceof TypeError) {
+        alert(
+          'Could not reach the recognition server. Your saved score is unchanged.',
+        )
+      } else {
+        alert(
+          error.message ||
+            'Reading notes failed. Your saved score is unchanged.',
+        )
+      }
     } finally {
-      reading(null)
+      controller.abort()
+      setScanJob(null)
     }
   }
   async function save(file, title, composer) {
@@ -150,64 +211,70 @@ function App() {
     try {
       const xml = await readXML(file)
       await engrave(xml)
-      display(
-        await updateSong(song, {
-          parts: null,
-          xmlFile: file,
-          xml,
-          error: null,
-        }),
-      )
+      const saved = await updateSong(song, {
+        parts: null,
+        xmlFile: file,
+        xml,
+        error: null,
+      })
+      display({ ...saved, contentRevision: saved.revision })
     } catch (error) {
       if (error instanceof LibraryError) return alert(error.message)
       alert('Could not open that MusicXML score. Check the file and try again.')
     }
   }
   return (
-    <main>
-      <header>
-        <div className="nav">
-          <a className="brand" href={pending ? undefined : '/'}>
-            <img src="/leaf.svg" alt="" />
-            Keyleaf
-          </a>
-          <span className="divider" />
-          <button
-            aria-label="My library"
-            className="library"
-            disabled={loadingLibrary}
-            onClick={() => {
-              requestPersistence()
-              show('library')
-            }}
-          >
-            <LibraryBig />
-            My library
-            <ChevronDown size={15} />
+    <>
+      <main hidden={library.visible}>
+        <header>
+          <div className="nav">
+            <a className="brand" href={pending ? undefined : '/'}>
+              <img src="/leaf.svg" alt="" />
+              Keyleaf
+            </a>
+            <span className="divider" />
+            <button
+              aria-label="My library"
+              className="library"
+              disabled={loadingLibrary}
+              ref={libraryButton}
+              onClick={library.enter}
+            >
+              <LibraryBig />
+              My library
+            </button>
+            <Midi midi={midi} />
+            <button className="primary" onClick={() => show('import')}>
+              <Upload />
+              Import score
+            </button>
+          </div>
+        </header>
+        {message && (
+          <button className="alert" onClick={() => alert('')}>
+            {message} ×
           </button>
-          <Midi midi={midi} />
-          <button className="primary" onClick={() => show('import')}>
-            <Upload />
-            Import score
-          </button>
-        </div>
-      </header>
-      {message && (
-        <button className="alert" onClick={() => alert('')}>
-          {message} ×
-        </button>
-      )}
-      <Practice
-        key={song.id}
-        song={song}
-        pending={pending}
-        midi={midi}
-        requestScan={() => show('recognize')}
-        attach={attach}
-        remember={remember}
-        modal={modal}
-      />
-      {modal === 'library' && (
+        )}
+        <Practice
+          key={song.id + '-' + (song.contentRevision ?? 0)}
+          song={song}
+          pending={pending}
+          midi={midi}
+          requestScan={canRead ? () => show('recognize') : null}
+          cancelScan={pending === song.id ? scanJob.cancel : null}
+          attach={attach}
+          remember={remember}
+          blocked={library.visible || !!modal}
+          onUnreadable={() =>
+            setSongs((items) =>
+              items.map((item) =>
+                item.id === song.id ? { ...item, unreadable: true } : item,
+              ),
+            )
+          }
+        />
+      </main>
+      {library.visible && (
         <Library
           songs={songs}
           warning={libraryError}
@@ -215,8 +282,10 @@ function App() {
           current={current}
           open={open}
           remove={remove}
+          edit={edit}
           add={() => show('import')}
-          close={() => show(null)}
+          close={library.leave}
+          loading={loadingLibrary}
         />
       )}
       {modal === 'import' && !loadingLibrary && (
@@ -225,19 +294,27 @@ function App() {
       {modal === 'recognize' && (
         <Modal title="Read notes from PDF?" close={() => show(null)}>
           <p className="scanInfo">
-            Keyleaf will send this PDF to <strong>{location.host}</strong> for
-            recognition. This can take a few minutes. To keep the PDF on this
-            device, cancel and choose <strong>Attach MusicXML</strong>.
+            Keyleaf will send the PDF for <strong>{song.title}</strong> to{' '}
+            <strong>{location.host}</strong> for recognition. This can take a
+            few minutes.{' '}
+            {song.xml &&
+              'New notes will replace your current notes only after a successful read. '}
+            To keep the PDF on this device, cancel and choose{' '}
+            <strong>Attach MusicXML</strong>.
           </p>
-          <div className="scanActions">
+          <div className="dialogActions">
             <button onClick={() => show(null)}>Cancel</button>
-            <button className="primary" onClick={() => scan(song)}>
+            <button
+              className="primary"
+              disabled={!canRead}
+              onClick={() => scan(song)}
+            >
               Send PDF
             </button>
           </div>
         </Modal>
       )}
-    </main>
+    </>
   )
 }
 
@@ -245,9 +322,11 @@ function Practice({
   song,
   pending,
   requestScan,
+  cancelScan,
   midi,
   attach,
-  modal,
+  blocked,
+  onUnreadable,
   remember,
 }) {
   const [part, choose] = useState(0)
@@ -295,6 +374,7 @@ function Practice({
       .catch((e) => {
         if (stale) return
         console.error(e)
+        onUnreadable()
         fail(
           'No playable music was found. Try a clearer score or attach MusicXML.',
         )
@@ -305,13 +385,13 @@ function Practice({
     }
   }, [xml])
   useEffect(() => {
-    if (modal) p.stop()
-  }, [modal])
+    if (blocked) p.stop()
+  }, [blocked])
   useEffect(() => {
     function shortcuts(e) {
-      if (e.key === 'Escape' && p.selection && !modal) p.toggleLoop()
+      if (e.key === 'Escape' && p.selection && !blocked) p.toggleLoop()
       if (
-        modal ||
+        blocked ||
         ['INPUT', 'BUTTON', 'SELECT'].includes(e.target.tagName) ||
         !score
       )
@@ -346,7 +426,12 @@ function Practice({
           importing ? 'work importing' : showPDF ? 'work original' : 'work'
         }
       >
-        {importing && <ImportProgress onPreview={() => setPreview(true)} />}
+        {importing && (
+          <ImportProgress
+            onPreview={() => setPreview(true)}
+            onCancel={cancelScan}
+          />
+        )}
         {p.selection ? (
           <div className="loopBar">
             <strong role="status">
@@ -393,11 +478,12 @@ function Practice({
                 <span className="reading">
                   <LoaderCircle className="spin" />
                   Reading notes…
+                  {cancelScan && <button onClick={cancelScan}>Cancel</button>}
                 </span>
               ) : (
                 song.pdf && (
                   <>
-                    {score ? (
+                    {score && (
                       <button
                         className="textButton"
                         onClick={() => {
@@ -408,7 +494,8 @@ function Practice({
                         {pdf ? <Music2 /> : <FileText />}
                         {pdf ? 'Follow notes' : 'Original PDF'}
                       </button>
-                    ) : (
+                    )}
+                    {showPDF && requestScan && (
                       <button
                         className="textButton"
                         disabled={!!pending}

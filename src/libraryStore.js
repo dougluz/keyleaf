@@ -1,6 +1,7 @@
-import { del, entries, set, update } from 'idb-keyval'
+import { createStore, entries, promisifyRequest, set, update } from 'idb-keyval'
 
 // Keep the original store and keys. Preferences use the same IDs in localStorage.
+const store = createStore('keyval-store', 'keyval')
 const version = 1
 
 export function versioned(song) {
@@ -23,7 +24,7 @@ function storageError(action, cause) {
 export async function loadLibrary() {
   let rows
   try {
-    rows = await entries()
+    rows = await entries(store)
   } catch (error) {
     throw storageError('Could not open your saved library.', error)
   }
@@ -42,12 +43,16 @@ export async function loadLibrary() {
     if (song !== record) {
       try {
         // Another tab may have edited or removed this entry since entries().
-        await update(id, (current) => {
-          song = null
-          if (current?.id !== id) throw new Error('Entry changed')
-          song = versioned(current)
-          return song
-        })
+        await update(
+          id,
+          (current) => {
+            song = null
+            if (current?.id !== id) throw new Error('Entry changed')
+            song = versioned(current)
+            return song
+          },
+          store,
+        )
       } catch (error) {
         if (!song) continue
         // Keep the readable copy if storage was full and retry on next load.
@@ -65,11 +70,20 @@ export async function loadLibrary() {
 export async function addSong(song) {
   try {
     const record = versioned(song)
-    await set(record.id, record)
+    await set(record.id, record, store)
     return record
   } catch (error) {
     throw storageError('Could not save the score.', error)
   }
+}
+
+function checkedSong(current, song) {
+  if (current?.id !== song.id || current.revision !== song.revision) {
+    throw new LibraryError(
+      'This score changed or was removed. Reload your library before trying again.',
+    )
+  }
+  return versioned(current)
 }
 
 // An edit can finish long after its source PDF was opened. Check the revision
@@ -77,19 +91,18 @@ export async function addSong(song) {
 export async function updateSong(song, changes) {
   let saved
   try {
-    await update(song.id, (current) => {
-      if (current?.id !== song.id || current.revision !== song.revision) {
-        throw new LibraryError(
-          'This score changed or was removed. Reload your library before trying again.',
-        )
-      }
-      saved = {
-        ...versioned(current),
-        ...changes,
-        revision: (current.revision ?? 0) + 1,
-      }
-      return saved
-    })
+    await update(
+      song.id,
+      (current) => {
+        saved = {
+          ...checkedSong(current, song),
+          ...changes,
+          revision: (current.revision ?? 0) + 1,
+        }
+        return saved
+      },
+      store,
+    )
     return saved
   } catch (error) {
     if (error instanceof LibraryError) throw error
@@ -97,10 +110,16 @@ export async function updateSong(song, changes) {
   }
 }
 
-export async function deleteSong(id) {
+export async function deleteSong(song) {
   try {
-    await del(id)
+    await store('readwrite', async (records) => {
+      const current = await promisifyRequest(records.get(song.id))
+      checkedSong(current, song)
+      records.delete(song.id)
+      await promisifyRequest(records.transaction)
+    })
   } catch (error) {
+    if (error instanceof LibraryError) throw error
     throw storageError('Could not delete the score.', error)
   }
 }

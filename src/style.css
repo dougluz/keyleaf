@@ -19,6 +19,9 @@ h2,
 p {
   margin: 0;
 }
+main[hidden] {
+  display: none;
+}
 main {
   display: flex;
   flex-direction: column;
@@ -101,10 +104,6 @@ header {
 }
 .library {
   margin-left: -6px;
-}
-.library svg:last-child {
-  width: 16px;
-  margin-left: 3px;
 }
 .midi {
   margin-left: auto;
@@ -638,7 +637,7 @@ main:has(.original) .landscape {
   height: 86px;
   gap: 3px;
 }
-main:has(.original) h1 {
+main:has(.original) .landscape h1 {
   font-size: 30px;
 }
 main:has(.original) .keyboard {
@@ -661,9 +660,7 @@ dialog::backdrop {
 .interior {
   padding: 28px;
 }
-.modalHead,
-.row,
-.song {
+.modalHead {
   display: flex;
   align-items: center;
 }
@@ -679,32 +676,6 @@ h2 {
 .wide {
   width: 100%;
 }
-.songs {
-  margin-bottom: 22px;
-}
-.row {
-  border-top: 1px solid var(--line);
-  padding: 8px 0;
-}
-.song {
-  min-width: 0;
-  flex: 1;
-  text-align: left;
-  justify-content: start;
-  gap: 14px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.song .badge {
-  color: var(--green);
-  padding: 12px;
-  background: #e5efe8;
-  border-radius: 10px;
-  display: flex;
-}
-.song svg {
-  flex: none;
-}
 small,
 .hint,
 .scanInfo,
@@ -718,7 +689,7 @@ form p {
 .scanInfo {
   overflow-wrap: anywhere;
 }
-.scanActions {
+.dialogActions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -727,32 +698,9 @@ form p {
 small {
   margin-top: 3px;
 }
-.activeSong {
-  color: var(--green);
-  margin-left: auto;
-}
-.songFiles {
-  display: grid;
-  color: var(--green);
-}
-.songFiles button {
-  justify-content: start;
-  font-size: 12px;
-  gap: 4px;
-}
-.songFiles svg,
-.delete svg {
-  width: 17px;
-}
 @media (max-width: 450px) {
   .interior {
     padding: 18px;
-  }
-  .song .badge {
-    display: none;
-  }
-  .song {
-    gap: 4px;
   }
 }
 .delete,
@@ -911,8 +859,7 @@ form input:not([type='file']) {
     font-size: 13px;
     gap: 6px;
   }
-  .nav .divider,
-  .library svg:last-child {
+  .nav .divider {
     display: none;
   }
   .nav .library {
