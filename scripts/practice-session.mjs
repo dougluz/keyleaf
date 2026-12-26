@@ -47,21 +47,99 @@ export function observePractice(midi = true) {
       inputs: new Map([['test', window.input]]),
     })
   } else navigator.requestMIDIAccess = undefined
+  // Follow the actual sample URL through decoding. Several pitches share
+  // a recording, so playbackRate is also needed to identify the note.
+  const files = new WeakMap()
+  const read = Response.prototype.arrayBuffer
+  Response.prototype.arrayBuffer = async function (...args) {
+    const bytes = await read.apply(this, args)
+    if (this.url) files.set(bytes, new URL(this.url).pathname)
+    return bytes
+  }
+  const decode = BaseAudioContext.prototype.decodeAudioData
+  BaseAudioContext.prototype.decodeAudioData = async function (bytes, ...args) {
+    const buffer = await decode.call(this, bytes, ...args)
+    files.set(buffer, files.get(bytes))
+    return buffer
+  }
+
   window.sounds = []
   for (const Class of [AudioBufferSourceNode, OscillatorNode]) {
     const start = Class.prototype.start
-    Class.prototype.start = function (...args) {
-      const result = start.apply(this, args)
-      if (this.buffer?.length) window.sounds.push('sample')
-      else if ([980, 1450].includes(this.frequency?.value))
-        window.sounds.push('click')
-      else window.sounds.push('fallback')
+    Class.prototype.start = function (at, ...args) {
+      const result = start.call(this, at, ...args)
+      window.audioClock = this.context
+      if (this.buffer?.length) {
+        window.sounds.push({
+          kind: 'sample',
+          at,
+          file: files.get(this.buffer),
+          cents: Math.round(1200 * Math.log2(this.playbackRate.value)),
+        })
+      } else {
+        const hz = this.frequency?.value
+        window.sounds.push({
+          kind: [980, 1450].includes(hz) ? 'click' : 'fallback',
+          at,
+          hz,
+        })
+      }
       return result
     }
   }
 }
 
-export async function point(el) {
+export function waitForSamplePlayback(page) {
+  return page.waitForFunction(
+    () =>
+      window.sounds.some((s) => s.kind === 'sample') &&
+      Number(document.querySelector('.timeline input').value) > 0,
+  )
+}
+
+async function checkPassageAudio(page) {
+  // Use the Web Audio clock and scheduled start times. Browser frames and
+  // Playwright can arrive late, and the scheduler queues the next pass early.
+  const beat = 60 / 72
+  const tolerance = 0.005
+  await waitForSamplePlayback(page)
+  await page.waitForFunction((duration) => {
+    const first = window.sounds.find((s) => s.kind === 'sample')
+    return window.audioClock.currentTime >= first.at + duration
+  }, 4 * beat)
+  const sounds = await page.evaluate(() => window.sounds)
+  const start = sounds.find((s) => s.kind === 'sample').at
+  const passage = sounds.filter(
+    (s) => s.at >= start - tolerance && s.at < start + 4 * beat - tolerance,
+  )
+  const notes = passage.filter((s) => s.kind !== 'click')
+  const clicks = passage.filter((s) => s.kind === 'click')
+  // G4 uses the F-sharp recording raised one semitone. A4 plays unshifted.
+  const right = [
+    ['/piano/Fs4.mp3', 100],
+    ['/piano/A4.mp3', 0],
+  ]
+  assert.deepEqual(
+    notes.map((s) => [s.file, s.cents]),
+    [...right, ...right],
+    'only G4 and A4 on both passes',
+  )
+  assert.deepEqual(
+    clicks.map((s) => s.hz),
+    [980, 980, 980, 980],
+    'one unaccented click per beat',
+  )
+  for (const events of [notes, clicks]) {
+    events.forEach(({ kind, at }, i) => {
+      assert.ok(
+        Math.abs(at - start - i * beat) < tolerance,
+        `${kind} ${i + 1} at ${at - start}s, expected ${i * beat}s at 72 BPM`,
+      )
+    })
+  }
+}
+
+export async function elementCenter(el) {
   const box = await el.boundingBox()
   return [box.x + box.width / 2, box.y + box.height / 2]
 }
@@ -110,8 +188,8 @@ export async function practiceExercise(page, capture) {
   // Tapping the second and third quarter notes should loop beats [1, 3).
   await button('Loop').click()
   const heads = page.locator('.notehead use')
-  await page.touchscreen.tap(...(await point(heads.nth(1))))
-  await page.touchscreen.tap(...(await point(heads.nth(2))))
+  await page.touchscreen.tap(...(await elementCenter(heads.nth(1))))
+  await page.touchscreen.tap(...(await elementCenter(heads.nth(2))))
   await page.locator('.loopShade').waitFor()
   const timeline = page.locator('.timeline input')
   assert.equal(await timeline.inputValue(), '1')
@@ -127,13 +205,7 @@ export async function practiceExercise(page, capture) {
     () => Number(document.querySelector('.timeline input').value) < 1.5,
   )
   assert.ok(Number(await timeline.inputValue()) >= 1)
-  const sounds = await page.evaluate(() => window.sounds)
-  assert.ok(
-    sounds.filter((s) => s === 'sample').length >= 2,
-    'decoded notes in the passage',
-  )
-  assert.ok(sounds.includes('click'), 'metronome sounded')
-  assert.ok(!sounds.includes('fallback'), 'no synthesized piano fallback')
+  await checkPassageAudio(page)
   await capture?.()
   await button('Pause').click()
   await button('Loop').click()

@@ -8,7 +8,7 @@ import { zipSync } from 'fflate'
 import { chromium } from 'playwright'
 import { demo } from '../src/moonlight.js'
 import { createBackup } from '../src/libraryBackup.js'
-import { libraryState } from './library-state.mjs'
+import { libraryState, downloadBackup, selectBackup } from './library-state.mjs'
 
 const temp = await mkdtemp(join(tmpdir(), 'keyleaf-backup-'))
 const server = express().use(express.static('dist')).listen(0, '127.0.0.1')
@@ -46,12 +46,6 @@ async function launch(profile, offline = true) {
   await page.locator('.song').first().waitFor()
 }
 const state = () => libraryState(page)
-
-async function selectBackup(buffer) {
-  await page
-    .locator('.backup input[type=file]')
-    .setInputFiles({ name: 'Keyleaf.zip', mimeType: 'application/zip', buffer })
-}
 
 try {
   // Cache the released app first. Neither profile has visited any scores yet.
@@ -122,9 +116,7 @@ try {
   await shot('backup-library')
   await click('Backup & restore')
   await shot('backup-desktop')
-  const download = page.waitForEvent('download')
-  await click('Download backup')
-  const archive = await readFile(await (await download).path())
+  const archive = await downloadBackup(page)
   await context.close()
 
   await launch('target')
@@ -132,16 +124,16 @@ try {
   assert.equal(empty.songs.length, 0)
   await click('Backup & restore')
   assert.ok(await button('Download backup').isDisabled())
-  await selectBackup(archive.subarray(0, archive.length - 4))
+  await selectBackup(page, archive.subarray(0, archive.length - 4))
   await page.locator('.backup [role=alert]').waitFor()
   assert.deepEqual(await state(), empty)
-  await selectBackup(archive)
+  await selectBackup(page, archive)
   await button('Restore 4 scores').waitFor()
   await click('Close')
   assert.deepEqual(await state(), empty)
 
   await click('Backup & restore')
-  await selectBackup(archive)
+  await selectBackup(page, archive)
   await button('Restore 4 scores').waitFor()
   for (const width of [320, 390, 800, 1280]) {
     await page.setViewportSize({ width, height: 844 })
@@ -195,7 +187,7 @@ try {
   await button('Edit Local edits').waitFor()
   await click('Backup & restore')
   const edited = await state()
-  await selectBackup(archive)
+  await selectBackup(page, archive)
   await label('No new scores')
   assert.deepEqual(await state(), edited)
   await click('Done')
@@ -225,7 +217,7 @@ try {
     const invalid = await createBackup([valid, entry], (key) =>
       key === 'tempo:first' ? '93' : null,
     )
-    await selectBackup(Buffer.from(await invalid.arrayBuffer()))
+    await selectBackup(page, Buffer.from(await invalid.arrayBuffer()))
     const alert = page
       .locator('.backup [role=alert]')
       .filter({ hasText: entry.title })
@@ -237,7 +229,7 @@ try {
     assert.equal(await button('Restore 2 scores').count(), 0)
     assert.deepEqual(await state(), before)
   }
-  await selectBackup(archive)
+  await selectBackup(page, archive)
   await button('Restore 3 scores').waitFor()
   await page.evaluate(() => {
     const add = IDBObjectStore.prototype.add
@@ -270,7 +262,7 @@ try {
   await other.close()
   await page.reload()
   await click('Backup & restore')
-  await selectBackup(archive)
+  await selectBackup(page, archive)
   await click('Restore 3 scores')
   await label('Restored 3 scores.')
   assert.deepEqual(await state(), {

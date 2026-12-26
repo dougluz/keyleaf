@@ -11,8 +11,9 @@ import {
   exercise,
   observePractice,
   practiceExercise,
+  waitForSamplePlayback,
 } from './practice-session.mjs'
-import { libraryState } from './library-state.mjs'
+import { libraryState, downloadBackup, selectBackup } from './library-state.mjs'
 import { renderScore } from '../src/notation.js'
 import { demo } from '../src/moonlight.js'
 
@@ -68,12 +69,13 @@ async function screenshot(name) {
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: join(directory, 'airplane-' + name + '.png') })
 }
-async function checkSavedExercise() {
+async function checkSavedExercise(expected) {
   await page
     .getByRole('heading', { name: 'Four corners', exact: true })
     .waitFor()
   await page.locator('.playhead').waitFor()
   assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '72')
+  assert.deepEqual(await libraryState(page), expected)
 }
 const checkForUpdate = () =>
   page.evaluate(async () => {
@@ -128,9 +130,7 @@ async function importAndPractice() {
 async function restoreOnPhone(origin, original) {
   await button('My library').click()
   await button('Backup & restore').click()
-  const pending = page.waitForEvent('download')
-  await button('Download backup').click()
-  const archive = await readFile(await (await pending).path())
+  const archive = await downloadBackup(page)
   await context.close()
 
   // Transfer only the downloaded ZIP. Both profiles are still offline.
@@ -138,21 +138,16 @@ async function restoreOnPhone(origin, original) {
   await page.goto(origin + '/practice/#library')
   await button('Backup & restore').tap()
   assert.ok(await button('Download backup').isDisabled())
-  await page.locator('.backup input[type=file]').setInputFiles({
-    name: 'Keyleaf.zip',
-    mimeType: 'application/zip',
-    buffer: archive,
-  })
+  await selectBackup(page, archive)
   await button('Restore 3 scores').tap()
   await page.getByText('Restored 3 scores.').waitFor()
+  await button('Close').tap()
+  await button('Back to practice').tap()
   // Restore writes the default keyboard preference explicitly.
-  assert.deepEqual(await libraryState(page), {
+  await checkSavedExercise({
     songs: original.songs,
     settings: { keyboard: 'true', ...original.settings },
   })
-  await button('Close').tap()
-  await button('Back to practice').tap()
-  await checkSavedExercise()
   await page.evaluate(observePractice, false)
   await button('Connect MIDI').tap()
   const notice = page.getByText(
@@ -160,11 +155,7 @@ async function restoreOnPhone(origin, original) {
   )
   await notice.waitFor()
   await button('Play').tap()
-  await page.waitForFunction(
-    () =>
-      window.sounds.includes('sample') &&
-      Number(document.querySelector('.timeline input').value) > 0,
-  )
+  await waitForSamplePlayback(page)
   await notice.waitFor({ state: 'hidden' })
   await screenshot('mobile')
   await button('Pause').tap()
@@ -349,8 +340,7 @@ try {
   await context.close()
   await launch(true)
   await page.goto(origin + manifest.start_url)
-  await checkSavedExercise()
-  assert.deepEqual(await libraryState(page), original)
+  await checkSavedExercise(original)
   await restoreOnPhone(origin, original)
   console.log(
     'Passed offline PDF and MusicXML, MXL sample playback, tempo, right hand, passage repeat, metronome, simulated MIDI, cold restart, mobile restore and playback without Web MIDI.',
@@ -358,7 +348,7 @@ try {
 
   await launch(true)
   await page.goto(origin + manifest.start_url)
-  await checkSavedExercise()
+  await checkSavedExercise(original)
   for (const path of ['/api/read', '/private/score.pdf']) {
     assert.equal(
       await page.evaluate(async (url) => !!(await caches.match(url)), path),
@@ -395,8 +385,7 @@ try {
   await button('Back to practice').click()
   await page.waitForURL('**/practice/')
   await page.reload()
-  await checkSavedExercise()
-  assert.deepEqual(await libraryState(page), original)
+  await checkSavedExercise(original)
   assert.equal(await page.locator('html').getAttribute('data-updated'), null)
   await button('My library').click()
   await context.setOffline(false)
@@ -409,8 +398,7 @@ try {
   await page.goto('about:blank')
   await page.goto(origin + '/practice/')
   await page.locator('html[data-updated=yes]').waitFor()
-  await checkSavedExercise()
-  assert.deepEqual(await libraryState(page), original)
+  await checkSavedExercise(original)
   const remaining = await cachesInUse()
   assert.equal(remaining.length, 2)
   assert.ok(remaining.includes('other-app') && !remaining.includes(first))

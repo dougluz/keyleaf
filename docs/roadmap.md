@@ -71,7 +71,7 @@ The first integration PR covers [M1](#m1), [M2](#m2) and [M3](#m3) together. For
 - [x] Prepare two Chrome profiles on the production home page. Close Chrome, stop the loopback server and relaunch offline before opening any scores.
 - [x] Import a PDF, attach MusicXML and import a separate MXL. Play *Four corners*, an original four-bar exercise shared by `scripts/smoke.mjs` and `scripts/offline.mjs`. Check cached piano samples, a right-hand loop, metronome clicks and simulated MIDI input.
 - [x] Restart offline at 72 BPM, down from 108. Transfer the downloaded ZIP to the second profile. Compare files, metadata and settings after restore and after failed and successful updates. Check for uploads during reconnection.
-- [x] Record desktop and phone evidence and distinguish hardware checks from browser tests.
+- [x] Record desktop Chrome and emulated phone evidence with simulated MIDI.
 
 | Chrome check | Evidence |
 | --- | --- |
@@ -80,7 +80,11 @@ The first integration PR covers [M1](#m1), [M2](#m2) and [M3](#m3) together. For
 
 With Node 25.4.0 and Chrome 158 on Linux, all six test files passed (`npm test`). The production build and all four smoke runs passed (`smoke`, `smoke:library`, `smoke:backup` and `smoke:offline`). The browser issued no upload requests during offline practice or reconnection.
 
-These checks cover browser behavior. A physical phone or tablet in airplane mode, audible output through speakers and a real MIDI keyboard still need hands-on verification.
+**Pending hardware checks**
+
+- [ ] Practice on a physical phone or tablet in airplane mode.
+- [ ] Listen to piano playback and metronome clicks through speakers.
+- [ ] Verify wait mode with a physical MIDI keyboard.
 
 ### M7
 

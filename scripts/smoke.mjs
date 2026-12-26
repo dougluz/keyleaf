@@ -6,7 +6,8 @@ import {
   observePractice,
   practiceExercise,
   midiInput,
-  point,
+  elementCenter,
+  waitForSamplePlayback,
 } from './practice-session.mjs'
 
 const browser = await chromium.launch({
@@ -26,11 +27,7 @@ try {
   const url = process.env.APP_URL || 'http://localhost:5173'
   await page.goto(new URL('/', url).href)
   await button('Play demo').click()
-  await page.waitForFunction(
-    () =>
-      window.sounds.includes('sample') &&
-      Number(document.querySelector('.timeline input').value) > 0,
-  )
+  await waitForSamplePlayback(page)
   await button('Pause').click()
   await button('Decrease tempo').click()
   assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '53')
@@ -85,8 +82,9 @@ try {
   assert.equal(await progress(), 0)
   await button('Metronome').click()
   await button('Play').click()
-  await page.waitForFunction(
-    () => window.sounds.includes('sample') && window.sounds.includes('click'),
+  await waitForSamplePlayback(page)
+  await page.waitForFunction(() =>
+    window.sounds.some((s) => s.kind === 'click'),
   )
   await page.waitForTimeout(650)
   const before = await progress()
@@ -148,7 +146,10 @@ try {
     await page.mouse.move(...to, { steps: 6 })
     await page.mouse.up()
   }
-  await drag(await point(noteheads.nth(3)), await point(noteheads.nth(5)))
+  await drag(
+    await elementCenter(noteheads.nth(3)),
+    await elementCenter(noteheads.nth(5)),
+  )
   await page.locator('.withLoop').waitFor()
   assert.equal(await progress(), 1)
   const shade = page.locator('.loopShade')
@@ -181,7 +182,7 @@ try {
     )
   }
   await button('Pause').click()
-  const handle = await point(page.locator('[data-edge="start"]'))
+  const handle = await elementCenter(page.locator('[data-edge="start"]'))
   await drag(handle, [handle[0] - 50, handle[1]])
   assert.ok(
     (await progress()) < 1,
@@ -190,8 +191,8 @@ try {
   await button('Loop').click()
   assert.equal(await shade.count(), 0)
   await button('Loop').click()
-  await page.touchscreen.tap(...(await point(noteheads.nth(6))))
-  await page.touchscreen.tap(...(await point(noteheads.nth(8))))
+  await page.touchscreen.tap(...(await elementCenter(noteheads.nth(6))))
+  await page.touchscreen.tap(...(await elementCenter(noteheads.nth(8))))
   await page.locator('.withLoop').waitFor()
   assert.equal(await progress(), 2)
   await button('Loop').click()
@@ -252,7 +253,10 @@ try {
   await button('Previous measure').click()
   await button('Right hand').click()
   await button('Loop').click()
-  await drag(await point(noteheads.nth(0)), await point(noteheads.nth(2)))
+  await drag(
+    await elementCenter(noteheads.nth(0)),
+    await elementCenter(noteheads.nth(2)),
+  )
   await button('Play').click()
   await midiNotes(56, -56, 61, -61)
   await page.waitForFunction(
@@ -304,7 +308,7 @@ try {
   await page.getByRole('heading', { name: 'Library test' }).waitFor()
   await page.locator('.playhead').waitFor()
   await button('Play').click()
-  await page.waitForFunction(() => window.sounds.includes('sample'))
+  await waitForSamplePlayback(page)
   await button('Pause').click()
   await button('My library').click()
   await button('Delete Library test').click()

@@ -1,3 +1,21 @@
+import { readFile } from 'node:fs/promises'
+
+export async function downloadBackup(page) {
+  const download = page.waitForEvent('download')
+  await page
+    .getByRole('button', { name: 'Download backup', exact: true })
+    .click()
+  return readFile(await (await download).path())
+}
+
+export async function selectBackup(page, buffer) {
+  await page.locator('.backup input[type=file]').setInputFiles({
+    name: 'Keyleaf.zip',
+    mimeType: 'application/zip',
+    buffer,
+  })
+}
+
 export async function libraryState(page) {
   return page.evaluate(async () => {
     const get = (request) =>
