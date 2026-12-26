@@ -105,7 +105,7 @@ Run `npm run dev` for development or `npm run build` followed by `npm start` for
 npm test
 ```
 
-Run `npm run build` and then `npm run smoke:offline` for the offline Chrome checks. The script starts a temporary loopback server, interrupts setup, restarts Chrome without the server, and tests a failed update followed by a successful retry.
+Run `npm run build` and then `npm run smoke:offline` for the [airplane-mode practice check](docs/roadmap.md#m6). The test prepares two temporary Chrome profiles on the home page and stops its own loopback server. It imports and plays a new exercise, restarts Chrome, transfers a backup to the second profile and checks that the library survives a failed update and a successful retry. Set `AIRPLANE_SCREENSHOTS` to a directory to save desktop and emulated phone screenshots.
 
 Run `npm run smoke:backup` after the build to export and restore using two isolated Chrome profiles with the server stopped. The test compares originals and settings, checks playback after a cold restart and exercises canceled, interrupted and conflicting restores.
 

@@ -7,6 +7,14 @@ import { tmpdir } from 'node:os'
 import express from 'express'
 import { chromium } from 'playwright'
 import { build } from 'vite'
+import {
+  exercise,
+  observePractice,
+  practiceExercise,
+  waitForSamplePlayback,
+} from './practice-session.mjs'
+import { libraryState, downloadBackup, selectBackup } from './library-state.mjs'
+import { renderScore } from '../src/notation.js'
 import { demo } from '../src/moonlight.js'
 
 const temp = await mkdtemp(join(tmpdir(), 'keyleaf-offline-'))
@@ -34,14 +42,20 @@ async function stop() {
   server.closeAllConnections()
   await once(server, 'close')
 }
-async function launch(offline = false) {
-  context = await chromium.launchPersistentContext(join(temp, 'profile'), {
+async function launch(offline = false, profile = 'source') {
+  const mobile = profile === 'restore'
+  context = await chromium.launchPersistentContext(join(temp, profile), {
+    hasTouch: true,
+    isMobile: mobile,
+    viewport: mobile
+      ? { width: 390, height: 844 }
+      : { width: 1280, height: 800 },
     channel: process.env.BROWSER_CHANNEL || 'chrome',
     offline,
   })
   page = context.pages()[0]
   context.on('request', (request) => {
-    if (request.method() === 'POST') uploads.push(request.url())
+    if (!['GET', 'HEAD'].includes(request.method())) uploads.push(request.url())
   })
   page.setDefaultTimeout(12000)
   page.on('pageerror', (error) => errors.push(error.message))
@@ -49,6 +63,20 @@ async function launch(offline = false) {
 const button = (name) => page.getByRole('button', { name, exact: true })
 const status = (text) =>
   page.locator('.offlineStatus').filter({ hasText: text }).waitFor()
+async function screenshot(name) {
+  const directory = process.env.AIRPLANE_SCREENSHOTS
+  if (!directory) return
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: join(directory, 'airplane-' + name + '.png') })
+}
+async function checkSavedExercise(expected) {
+  await page
+    .getByRole('heading', { name: 'Four corners', exact: true })
+    .waitFor()
+  await page.locator('.playhead').waitFor()
+  assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '72')
+  assert.deepEqual(await libraryState(page), expected)
+}
 const checkForUpdate = () =>
   page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready
@@ -59,6 +87,79 @@ const importFile = async (file) => {
   await page.locator('dialog input[type=file]').setInputFiles(file)
   await button('Save to library').click()
   await page.getByRole('heading', { name: file.name.split('.')[0] }).waitFor()
+}
+
+async function importAndPractice() {
+  const sheet = await context.newPage()
+  const { markup } = await renderScore(exercise)
+  await sheet.setContent(
+    '<style>svg {max-width:100%}</style><h1>Four corners</h1>' + markup,
+  )
+  const printed = await sheet.pdf()
+  await sheet.close()
+  await button('Import score').click()
+  await importFile({
+    name: 'Printed study.pdf',
+    mimeType: 'application/pdf',
+    buffer: printed,
+  })
+  await page.locator('.pdf canvas').waitFor()
+  await button('Attach MusicXML').waitFor()
+  await page.locator('.scoreTop input[type=file]').setInputFiles({
+    name: 'Study.musicxml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(exercise),
+  })
+  await button('Original PDF').waitFor()
+  await page.locator('.playhead').waitFor()
+
+  const samples = []
+  page.on('response', (response) => {
+    if (
+      response.url().includes('/piano/') &&
+      response.ok() &&
+      response.fromServiceWorker()
+    )
+      samples.push(response.url())
+  })
+  await page.evaluate(observePractice)
+  await practiceExercise(page, () => screenshot('desktop'))
+  assert.ok(samples.length, 'service worker supplied offline piano samples')
+}
+
+async function restoreOnPhone(origin, original) {
+  await button('My library').click()
+  await button('Backup & restore').click()
+  const archive = await downloadBackup(page)
+  await context.close()
+
+  // Transfer only the downloaded ZIP. Both profiles are still offline.
+  await launch(true, 'restore')
+  await page.goto(origin + '/practice/#library')
+  await button('Backup & restore').tap()
+  assert.ok(await button('Download backup').isDisabled())
+  await selectBackup(page, archive)
+  await button('Restore 3 scores').tap()
+  await page.getByText('Restored 3 scores.').waitFor()
+  await button('Close').tap()
+  await button('Back to practice').tap()
+  // Restore writes the default keyboard preference explicitly.
+  await checkSavedExercise({
+    songs: original.songs,
+    settings: { keyboard: 'true', ...original.settings },
+  })
+  await page.evaluate(observePractice, false)
+  await button('Connect MIDI').tap()
+  const notice = page.getByText(
+    'Use a MIDI-capable browser on localhost or HTTPS.',
+  )
+  await notice.waitFor()
+  await button('Play').tap()
+  await waitForSamplePlayback(page)
+  await notice.waitFor({ state: 'hidden' })
+  await screenshot('mobile')
+  await button('Pause').tap()
+  await context.close()
 }
 
 try {
@@ -117,6 +218,11 @@ try {
   })
   assert.deepEqual(uploads, [origin + '/api/read'])
   uploads.length = 0
+  await context.close()
+  await launch(false, 'restore')
+  await page.goto(origin)
+  await status('Ready offline')
+  await page.waitForFunction(() => navigator.serviceWorker.controller)
   await context.close()
   await stop()
 
@@ -228,16 +334,21 @@ try {
     buffer: Buffer.from(demo.xml),
   })
   await page.locator('.playhead').waitFor()
-  await page.evaluate(() => {
-    const start = AudioBufferSourceNode.prototype.start
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      window.samplePlayed = true
-      return start.apply(this, args)
-    }
-  })
-  await button('Play').click()
-  await page.waitForFunction(() => window.samplePlayed)
-  await button('Pause').click()
+  await importAndPractice()
+  const original = await libraryState(page)
+  assert.equal(original.songs.length, 3)
+  await context.close()
+  await launch(true)
+  await page.goto(origin + manifest.start_url)
+  await checkSavedExercise(original)
+  await restoreOnPhone(origin, original)
+  console.log(
+    'Passed offline PDF and MusicXML, MXL sample playback, tempo, right hand, passage repeat, metronome, simulated MIDI, cold restart, mobile restore and playback without Web MIDI.',
+  )
+
+  await launch(true)
+  await page.goto(origin + manifest.start_url)
+  await checkSavedExercise(original)
   for (const path of ['/api/read', '/private/score.pdf']) {
     assert.equal(
       await page.evaluate(async (url) => !!(await caches.match(url)), path),
@@ -274,7 +385,7 @@ try {
   await button('Back to practice').click()
   await page.waitForURL('**/practice/')
   await page.reload()
-  await page.getByRole('heading', { name: 'Practice' }).waitFor()
+  await checkSavedExercise(original)
   assert.equal(await page.locator('html').getAttribute('data-updated'), null)
   await button('My library').click()
   await context.setOffline(false)
@@ -287,7 +398,7 @@ try {
   await page.goto('about:blank')
   await page.goto(origin + '/practice/')
   await page.locator('html[data-updated=yes]').waitFor()
-  await page.getByRole('heading', { name: 'Practice' }).waitFor()
+  await checkSavedExercise(original)
   const remaining = await cachesInUse()
   assert.equal(remaining.length, 2)
   assert.ok(remaining.includes('other-app') && !remaining.includes(first))

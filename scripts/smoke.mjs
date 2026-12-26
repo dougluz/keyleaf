@@ -2,6 +2,13 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { demo } from '../src/moonlight.js'
 import { checkLocalImports } from './local-imports.mjs'
+import {
+  observePractice,
+  practiceExercise,
+  midiInput,
+  elementCenter,
+  waitForSamplePlayback,
+} from './practice-session.mjs'
 
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
@@ -13,31 +20,14 @@ try {
   })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.addInitScript(() => {
-    window.input = { state: 'connected' }
-    navigator.requestMIDIAccess = async () => ({
-      inputs: new Map([['test', window.input]]),
-    })
-    window.sounds = []
-    for (const Class of [AudioBufferSourceNode, OscillatorNode]) {
-      const start = Class.prototype.start
-      Class.prototype.start = function (...args) {
-        window.sounds.push(Class.name)
-        return start.apply(this, args)
-      }
-    }
-  })
+  await page.addInitScript(observePractice)
   const button = (name) => page.getByRole('button', { name, exact: true })
   const progress = () =>
     page.locator('.timeline input').evaluate((el) => Number(el.value))
   const url = process.env.APP_URL || 'http://localhost:5173'
   await page.goto(new URL('/', url).href)
   await button('Play demo').click()
-  await page.waitForFunction(
-    () =>
-      window.sounds.includes('AudioBufferSourceNode') &&
-      Number(document.querySelector('.timeline input').value) > 0,
-  )
+  await waitForSamplePlayback(page)
   await button('Pause').click()
   await button('Decrease tempo').click()
   assert.equal(await page.getByLabel('Tempo in BPM').inputValue(), '53')
@@ -92,10 +82,9 @@ try {
   assert.equal(await progress(), 0)
   await button('Metronome').click()
   await button('Play').click()
-  await page.waitForFunction(
-    () =>
-      window.sounds.includes('AudioBufferSourceNode') &&
-      window.sounds.includes('OscillatorNode'),
+  await waitForSamplePlayback(page)
+  await page.waitForFunction(() =>
+    window.sounds.some((s) => s.kind === 'click'),
   )
   await page.waitForTimeout(650)
   const before = await progress()
@@ -151,17 +140,16 @@ try {
   await page.locator('.playhead').waitFor()
   await button('Loop').click()
   const noteheads = page.locator('.notehead use')
-  const point = async (el) => {
-    const box = await el.boundingBox()
-    return [box.x + box.width / 2, box.y + box.height / 2]
-  }
   const drag = async (from, to) => {
     await page.mouse.move(...from)
     await page.mouse.down()
     await page.mouse.move(...to, { steps: 6 })
     await page.mouse.up()
   }
-  await drag(await point(noteheads.nth(3)), await point(noteheads.nth(5)))
+  await drag(
+    await elementCenter(noteheads.nth(3)),
+    await elementCenter(noteheads.nth(5)),
+  )
   await page.locator('.withLoop').waitFor()
   assert.equal(await progress(), 1)
   const shade = page.locator('.loopShade')
@@ -194,7 +182,7 @@ try {
     )
   }
   await button('Pause').click()
-  const handle = await point(page.locator('[data-edge="start"]'))
+  const handle = await elementCenter(page.locator('[data-edge="start"]'))
   await drag(handle, [handle[0] - 50, handle[1]])
   assert.ok(
     (await progress()) < 1,
@@ -203,8 +191,8 @@ try {
   await button('Loop').click()
   assert.equal(await shade.count(), 0)
   await button('Loop').click()
-  await page.touchscreen.tap(...(await point(noteheads.nth(6))))
-  await page.touchscreen.tap(...(await point(noteheads.nth(8))))
+  await page.touchscreen.tap(...(await elementCenter(noteheads.nth(6))))
+  await page.touchscreen.tap(...(await elementCenter(noteheads.nth(8))))
   await page.locator('.withLoop').waitFor()
   assert.equal(await progress(), 2)
   await button('Loop').click()
@@ -223,13 +211,7 @@ try {
   await page.evaluate(() => window.input.onmidimessage({ data: [128, 60, 0] }))
   await page.locator('.midi').getByText('MIDI connected').waitFor()
   // Use the demo's opening chord: left C#2 + C#3 and right G#3.
-  const midiNotes = (...pitches) =>
-    page.evaluate((notes) => {
-      for (const n of notes)
-        window.input.onmidimessage({
-          data: [n > 0 ? 144 : 128, Math.abs(n), n > 0 ? 90 : 0],
-        })
-    }, pitches)
+  const midiNotes = midiInput(page)
   const cueNames = () =>
     page
       .locator('.key.cue')
@@ -271,7 +253,10 @@ try {
   await button('Previous measure').click()
   await button('Right hand').click()
   await button('Loop').click()
-  await drag(await point(noteheads.nth(0)), await point(noteheads.nth(2)))
+  await drag(
+    await elementCenter(noteheads.nth(0)),
+    await elementCenter(noteheads.nth(2)),
+  )
   await button('Play').click()
   await midiNotes(56, -56, 61, -61)
   await page.waitForFunction(
@@ -323,9 +308,7 @@ try {
   await page.getByRole('heading', { name: 'Library test' }).waitFor()
   await page.locator('.playhead').waitFor()
   await button('Play').click()
-  await page.waitForFunction(() =>
-    window.sounds.includes('AudioBufferSourceNode'),
-  )
+  await waitForSamplePlayback(page)
   await button('Pause').click()
   await button('My library').click()
   await button('Delete Library test').click()
@@ -333,9 +316,10 @@ try {
   await button('Back to practice').click()
   await page.getByRole('heading', { name: demo.title }).waitFor()
   await checkLocalImports(page)
+  await practiceExercise(page)
   assert.deepEqual(errors, [])
   console.log(
-    'Passed landing page, demo playback, practice playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, local import, recognition consent, offline reuse, reload and deletion.',
+    'Passed landing page, demo playback, practice playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, two-hand MXL exercise, local import, recognition consent, offline reuse, reload and deletion.',
   )
 } finally {
   await browser.close()
