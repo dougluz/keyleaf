@@ -68,10 +68,19 @@ The first integration PR covers [M1](#m1), [M2](#m2) and [M3](#m3) together. For
 
 **Verify a full practice session in airplane mode**
 
-- [ ] Extend `scripts/smoke.mjs` against a production build. Complete setup online without opening any scores, close the app, disconnect and relaunch without a running server.
-- [ ] Import a fresh PDF and MXL, attach MusicXML, play an unfamiliar piece using real samples, slow it down, loop a passage, isolate one hand and use the metronome. Exercise simulated MIDI and the unsupported-device path.
-- [ ] Restart offline, check the saved piece and tempo, export and restore into a second prepared profile. Verify no upload on reconnect and no lost data after updating.
-- [ ] Record unit, build and smoke results plus a desktop and phone or tablet check. Identify physical MIDI checks separately from simulated input.
+- [x] Prepare two Chrome profiles on the production home page. Close Chrome, stop the loopback server and relaunch offline before opening any scores.
+- [x] Import a PDF, attach MusicXML and import a separate MXL. Play *Four corners*, an original four-bar exercise shared by `scripts/smoke.mjs` and `scripts/offline.mjs`. Check cached piano samples, a right-hand loop, metronome clicks and simulated MIDI input.
+- [x] Restart offline at 72 BPM, down from 108. Transfer the downloaded ZIP to the second profile. Compare files, metadata and settings after restore and after failed and successful updates. Check for uploads during reconnection.
+- [x] Record desktop and phone evidence and distinguish hardware checks from browser tests.
+
+| Chrome check | Evidence |
+| --- | --- |
+| [Desktop at 1280 × 800](images/airplane-desktop.png) | The loop repeated with decoded piano samples. Simulated MIDI held the cursor on a wrong note and advanced on E4. |
+| [Emulated phone at 390 × 844](images/airplane-mobile.png) | Touch controls restored three scores offline. With Web MIDI unavailable, the player explained the limitation and still played the restored score. |
+
+With Node 25.4.0 and Chrome 158 on Linux, all six test files passed (`npm test`). The production build and all four smoke runs passed (`smoke`, `smoke:library`, `smoke:backup` and `smoke:offline`). The browser issued no upload requests during offline practice or reconnection.
+
+These checks cover browser behavior. A physical phone or tablet in airplane mode, audible output through speakers and a real MIDI keyboard still need hands-on verification.
 
 ### M7
 

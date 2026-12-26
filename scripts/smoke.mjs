@@ -2,6 +2,12 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { demo } from '../src/moonlight.js'
 import { checkLocalImports } from './local-imports.mjs'
+import {
+  observePractice,
+  practiceExercise,
+  midiInput,
+  point,
+} from './practice-session.mjs'
 
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
@@ -13,20 +19,7 @@ try {
   })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.addInitScript(() => {
-    window.input = { state: 'connected' }
-    navigator.requestMIDIAccess = async () => ({
-      inputs: new Map([['test', window.input]]),
-    })
-    window.sounds = []
-    for (const Class of [AudioBufferSourceNode, OscillatorNode]) {
-      const start = Class.prototype.start
-      Class.prototype.start = function (...args) {
-        window.sounds.push(Class.name)
-        return start.apply(this, args)
-      }
-    }
-  })
+  await page.addInitScript(observePractice)
   const button = (name) => page.getByRole('button', { name, exact: true })
   const progress = () =>
     page.locator('.timeline input').evaluate((el) => Number(el.value))
@@ -35,7 +28,7 @@ try {
   await button('Play demo').click()
   await page.waitForFunction(
     () =>
-      window.sounds.includes('AudioBufferSourceNode') &&
+      window.sounds.includes('sample') &&
       Number(document.querySelector('.timeline input').value) > 0,
   )
   await button('Pause').click()
@@ -93,9 +86,7 @@ try {
   await button('Metronome').click()
   await button('Play').click()
   await page.waitForFunction(
-    () =>
-      window.sounds.includes('AudioBufferSourceNode') &&
-      window.sounds.includes('OscillatorNode'),
+    () => window.sounds.includes('sample') && window.sounds.includes('click'),
   )
   await page.waitForTimeout(650)
   const before = await progress()
@@ -151,10 +142,6 @@ try {
   await page.locator('.playhead').waitFor()
   await button('Loop').click()
   const noteheads = page.locator('.notehead use')
-  const point = async (el) => {
-    const box = await el.boundingBox()
-    return [box.x + box.width / 2, box.y + box.height / 2]
-  }
   const drag = async (from, to) => {
     await page.mouse.move(...from)
     await page.mouse.down()
@@ -223,13 +210,7 @@ try {
   await page.evaluate(() => window.input.onmidimessage({ data: [128, 60, 0] }))
   await page.locator('.midi').getByText('MIDI connected').waitFor()
   // Use the demo's opening chord: left C#2 + C#3 and right G#3.
-  const midiNotes = (...pitches) =>
-    page.evaluate((notes) => {
-      for (const n of notes)
-        window.input.onmidimessage({
-          data: [n > 0 ? 144 : 128, Math.abs(n), n > 0 ? 90 : 0],
-        })
-    }, pitches)
+  const midiNotes = midiInput(page)
   const cueNames = () =>
     page
       .locator('.key.cue')
@@ -323,9 +304,7 @@ try {
   await page.getByRole('heading', { name: 'Library test' }).waitFor()
   await page.locator('.playhead').waitFor()
   await button('Play').click()
-  await page.waitForFunction(() =>
-    window.sounds.includes('AudioBufferSourceNode'),
-  )
+  await page.waitForFunction(() => window.sounds.includes('sample'))
   await button('Pause').click()
   await button('My library').click()
   await button('Delete Library test').click()
@@ -333,9 +312,10 @@ try {
   await button('Back to practice').click()
   await page.getByRole('heading', { name: demo.title }).waitFor()
   await checkLocalImports(page)
+  await practiceExercise(page)
   assert.deepEqual(errors, [])
   console.log(
-    'Passed landing page, demo playback, practice playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, local import, recognition consent, offline reuse, reload and deletion.',
+    'Passed landing page, demo playback, practice playback, passage loops, metronome, tempo, cursor, keyboard, hand selection, simulated MIDI wait mode, two-hand MXL exercise, local import, recognition consent, offline reuse, reload and deletion.',
   )
 } finally {
   await browser.close()

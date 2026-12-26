@@ -8,6 +8,7 @@ import { zipSync } from 'fflate'
 import { chromium } from 'playwright'
 import { demo } from '../src/moonlight.js'
 import { createBackup } from '../src/libraryBackup.js'
+import { libraryState } from './library-state.mjs'
 
 const temp = await mkdtemp(join(tmpdir(), 'keyleaf-backup-'))
 const server = express().use(express.static('dist')).listen(0, '127.0.0.1')
@@ -44,40 +45,7 @@ async function launch(profile, offline = true) {
   await page.goto(url)
   await page.locator('.song').first().waitFor()
 }
-async function state() {
-  return page.evaluate(async () => {
-    const get = (request) =>
-      new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result)
-        request.onerror = () => reject(request.error)
-      })
-    const db = await get(indexedDB.open('keyval-store'))
-    const records = await get(
-      db.transaction('keyval').objectStore('keyval').getAll(),
-    )
-    db.close()
-    const file = async (f) =>
-      f && [
-        f.name,
-        f.type,
-        f.lastModified,
-        Array.from(new Uint8Array(await f.arrayBuffer())),
-      ]
-    const songs = await Promise.all(
-      records.map(async (s) => ({
-        id: s.id,
-        title: s.title,
-        composer: s.composer,
-        date: s.date,
-        xml: s.xml,
-        parts: s.parts,
-        pdf: await file(s.pdf),
-        xmlFile: await file(s.xmlFile),
-      })),
-    )
-    return { songs, settings: { ...localStorage } }
-  })
-}
+const state = () => libraryState(page)
 
 async function selectBackup(buffer) {
   await page
